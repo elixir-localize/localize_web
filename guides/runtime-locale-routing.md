@@ -171,7 +171,7 @@ end
 
 Only the catch-all scope pipes through `Localize.Plug.LocalePrefix`, so a route Phoenix owns, such as `/admin`, keeps its address under `:prefix_all` even when an author publishes a page at `/en/admin`: the static route wins the match, and the URL mode is never applied to it.
 
-`Localize.Plug.LocalePrefix` calls its functions with a `Localize.Routes.Request`, which holds the host, the path, the session and the assigns. `Localize.Live.LocalePrefix` calls `:exists?` and `:unprefixed_locale` with one built from the navigation, so a function that finds the site from the host works for both. Under `:prefix_all`, for an address with no prefix:
+`Localize.Plug.LocalePrefix` calls its functions with a `Localize.Routes.Request`, which holds the host, the path, the session and the assigns. `Localize.Live.LocalePrefix` calls `:exists?` and `:unprefixed_locale` with one built from the navigation, so a function that finds the site from the host works for both. `Localize.Plug.PutLocale` calls its `:supported`, `:default` and `:from` functions with the `conn` and its options instead, so write each site lookup once, against a request, and give `PutLocale` a function of the `conn` that builds the request with `Localize.Routes.Request.from_conn/1` and calls it. Under `:prefix_all`, for an address with no prefix:
 
 * **`:unprefixed_locale`** returns the locale of a page stored at the address with no prefix, which is served where it stands in that locale rather than moved under a language it does not have.
 
@@ -189,19 +189,32 @@ defmodule MyApp.Sites do
     site(host).default_locale
   end
 
-  # PutLocale's own :supported and :from functions take the conn and its options.
-  def locales(%Plug.Conn{host: host}, _options) do
+  def supported_locales(%Request{host: host}) do
     site(host).locales
   end
 
   # Under :prefix_others the address alone decides, so the response varies
   # on nothing. Under :prefix_all an address with no prefix is redirected
   # to the visitor's language, found in the session or accept-language.
-  def locale_sources(%Plug.Conn{host: host}, _options) do
-    case site(host).url_mode do
+  def locale_sources(%Request{} = request) do
+    case url_mode(request) do
       :prefix_others -> [:path_prefix]
       :prefix_all -> [:path_prefix, :session, :accept_language]
     end
+  end
+
+  # PutLocale calls its :supported and :from functions with the conn and
+  # its options, so these build the request and call the lookups above.
+  def locales(conn, _options) do
+    conn
+    |> Request.from_conn()
+    |> supported_locales()
+  end
+
+  def locale_sources(conn, _options) do
+    conn
+    |> Request.from_conn()
+    |> locale_sources()
   end
 
   defp site(host) do

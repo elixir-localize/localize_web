@@ -119,6 +119,8 @@ defmodule MyApp.Sites do
 end
 ```
 
+`Localize.Plug.LocalePrefix` calls its functions with a `Localize.Routes.Request` rather than the `conn`, since its LiveView hook has none. A site that uses both writes the lookup once against a request and gives `PutLocale` a function that builds one with `Localize.Routes.Request.from_conn/1`, as the [runtime locale routing](runtime-locale-routing.md) guide shows.
+
 The URL, the session, the accept-language header and every other source but a localized route and a `{Module, function}` source are then matched against the list, and the locale found is the validated language tag of the entry that matched: `accept-language: de-CH, en;q=0.5` with `["en", "fr"]` sets the `en` tag, where matching against configured locales that include German would have set a `de-CH` tag. Each entry should be a locale Localize is configured for, since one that is not is formatted with another locale's data. `Localize.Plug.AcceptLanguage` takes the same option, and `Localize.AcceptLanguage.best_match/2` takes a list.
 
 ### A language prefix on the path
