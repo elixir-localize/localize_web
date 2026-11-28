@@ -8,9 +8,9 @@ Work planned for `localize_web`. Design documents, when a task needs one, live u
 
 ## Blocked
 
-* [ ] **Name a switcher's language in itself when it is not a supported locale** — `LanguageSwitcher` names `fa` "Persian" where `fa` is not in Localize's `:supported_locales`, even with its data loaded. Blocked on localize's `LocaleDisplay.display_name/2` naming a locale in its own language outside the supported list (localize `TODO.md`, 2026-11-28). Mishka gap 30.
+* [ ] **Name a switcher's language in itself when it is not a supported locale** — `LanguageSwitcher` names `fa` "Persian" where `fa` is not in Localize's `:supported_locales`. Fixed in localize `main` (`88e46738`, no switcher change needed: `fa` loaded is named "فارسی"); blocked on `localize ~> 1.12`, then bump the requirement, test it, and document loading each listed language once with `Localize.Locale.load_and_store/1`. Mishka gap 30.
 
-* [ ] **Set the Gettext locale without a catalogue** — `gettext_locale: :always` on `PutLocale`, `put_locale_from_session/2` and `Live.LocalePrefix` is written, with tests. Blocked on a localize release carrying the `gettext_locale_id/2` threshold fix (`ja` matched `de` at distance 80); passes against localize `main`. Mishka gap 25.
+* [ ] **Set the Gettext locale without a catalogue** — `gettext_locale: :always` on `PutLocale`, `put_locale_from_session/2` and `Live.LocalePrefix` is written, with tests. Blocked on `localize ~> 1.12`, which carries the `gettext_locale_id/2` threshold fix (`ja` matched `de` at distance 80); passes against localize `main`. Mishka gap 25.
 
 ## Deferred
 
