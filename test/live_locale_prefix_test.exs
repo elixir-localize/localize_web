@@ -126,6 +126,43 @@ defmodule Localize.LiveLocalePrefixTest do
     %{build_conn() | host: "all.example"}
   end
 
+  describe "on mount with :gettext_locale" do
+    test ":always sets a locale with no catalogue, :known leaves it alone" do
+      session = %{"localize_locale" => "ja"}
+
+      for {mode, expected} <- [{:always, "ja"}, {:known, "en"}] do
+        Gettext.put_locale(MyApp.Gettext, "en")
+
+        capture_log(fn ->
+          assert {:cont, _socket} =
+                   Localize.Live.LocalePrefix.on_mount(
+                     [gettext: MyApp.Gettext, gettext_locale: mode],
+                     %{},
+                     session,
+                     %Phoenix.LiveView.Socket{}
+                   )
+        end)
+
+        assert {mode, Gettext.get_locale(MyApp.Gettext)} == {mode, expected}
+      end
+    end
+
+    test "a :gettext_locale that is not valid is logged and taken as :known" do
+      log =
+        capture_log(fn ->
+          Localize.Live.LocalePrefix.on_mount(
+            [gettext: MyApp.Gettext, gettext_locale: :sometimes],
+            %{},
+            %{"localize_locale" => "fr"},
+            %Phoenix.LiveView.Socket{}
+          )
+        end)
+
+      assert log =~ ":gettext_locale"
+      assert Gettext.get_locale(MyApp.Gettext) == "fr"
+    end
+  end
+
   describe "on mount" do
     test "takes the locale and settings the plugs resolved for the page" do
       {:ok, _view, html} = live(build_conn(), "/fr/about")

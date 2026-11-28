@@ -585,6 +585,68 @@ defmodule Localize.Plug.PutLocaleTest do
 
       assert Gettext.get_locale(MyApp.Gettext) == "fr"
     end
+
+    test "leaves the Gettext locale alone, with a warning, for a locale with no catalogue by default" do
+      Gettext.put_locale(MyApp.Gettext, "de")
+      options = PutLocale.init(from: [:query], gettext: MyApp.Gettext)
+
+      log =
+        ExUnit.CaptureLog.capture_log(fn ->
+          :get
+          |> conn("/?locale=ja")
+          |> PutLocale.call(options)
+
+          assert Gettext.get_locale(MyApp.Gettext) == "de"
+        end)
+
+      assert log =~ "gettext_locale: :always"
+    end
+
+    test "with gettext_locale: :always sets a locale with no catalogue as its canonical tag" do
+      options = PutLocale.init(from: [:query], gettext: MyApp.Gettext, gettext_locale: :always)
+
+      for {query, expected} <- [{"ja", "ja"}, {"zh_hant", "zh-Hant"}, {"fr", "fr"}] do
+        log =
+          ExUnit.CaptureLog.capture_log(fn ->
+            :get
+            |> conn("/?locale=#{query}")
+            |> PutLocale.call(options)
+
+            assert {query, Gettext.get_locale(MyApp.Gettext)} == {query, expected}
+          end)
+
+        assert log == ""
+      end
+    end
+
+    test "with gettext_locale: :always sets a supported locale Localize has no data for" do
+      options =
+        PutLocale.init(
+          from: [:query],
+          supported: ["en", "fa", "pt-br"],
+          gettext: MyApp.Gettext,
+          gettext_locale: :always
+        )
+
+      for {query, expected} <- [{"fa", "fa"}, {"pt-BR", "pt-BR"}] do
+        :get
+        |> conn("/?locale=#{query}")
+        |> PutLocale.call(options)
+
+        assert {query, Gettext.get_locale(MyApp.Gettext)} == {query, expected}
+      end
+    end
+
+    test "init/1 takes :known by default and refuses any other :gettext_locale" do
+      assert PutLocale.init([])[:gettext_locale] == :known
+      assert PutLocale.init(gettext_locale: :always)[:gettext_locale] == :always
+
+      for value <- [:sometimes, "always", true] do
+        assert_raise ArgumentError, ~r/:gettext_locale/, fn ->
+          PutLocale.init(gettext_locale: value)
+        end
+      end
+    end
   end
 
   describe "locale_from_host/1" do

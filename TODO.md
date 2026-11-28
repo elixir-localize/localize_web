@@ -4,8 +4,6 @@ Work planned for `localize_web`. Design documents, when a task needs one, live u
 
 ## Open
 
-* [ ] **Set the Gettext locale without a catalogue** — `PutLocale`'s `:gettext` sets the Gettext locale only for a language with a catalogue and warns on every request for the rest (`fa`, `pt`, `zh-Hant`); an app that uses the Gettext locale as the current language needs it set regardless. Mishka gap 25.
-
 * [ ] **`LocalePrefix` under `:prefix_all`** — no outcome that serves an unprefixed page where it stands, a redirect to the default locale even where the page does not exist there, and no way to limit the routes it acts on (`/admin` → `/fa/admin`). Mishka gap 26.
 
 * [ ] **`:from` per request** — `PutLocale`'s `:from` is static, so a `prefix_others` site, where the address decides, still sends `vary: cookie, accept-language`; allow a `{M, f}` that gives the sources for the request. Mishka gap 27.
@@ -15,6 +13,10 @@ Work planned for `localize_web`. Design documents, when a task needs one, live u
 * [ ] **Switcher order, extra fields and locale data** — `LanguageSwitcher.links/2` cannot keep the caller's order or carry per-entry fields (an edition's title), and names fall back to the default language when a locale's data is not loaded. Mishka gap 30.
 
 * [ ] **Warn when two Gettext locales collapse into one locale id** — `de` and `de_CH` both resolve to `de-CH` when only `de-CH` is supported, so they share one route tag and the routes and helpers can translate with different Gettext locales. `Localize.Routes.locales_from_gettext/1` should warn at compile time when a backend's locales collapse. Raised in #27.
+
+## Blocked
+
+* [ ] **Set the Gettext locale without a catalogue** — `gettext_locale: :always` on `PutLocale`, `put_locale_from_session/2` and `Live.LocalePrefix` is written, with tests. Blocked on a localize release carrying the `gettext_locale_id/2` threshold fix (`ja` matched `de` at distance 80); passes against localize `main`. Mishka gap 25.
 
 ## Deferred
 

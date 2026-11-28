@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file. This projec
 
 ## [1.7.0] — Unreleased
 
+### Added
+
+* `Localize.Plug.PutLocale`, `Localize.Plug.put_locale_from_session/2` and `Localize.Live.LocalePrefix` take `gettext_locale: :always`, which sets a locale with no Gettext catalogue as its canonical tag instead of leaving the Gettext locale alone and warning.
+
 ### Changed
 
 * `Localize.Routes.Prefix`, and so the `:path_prefix` source and the locale prefix plug and hook, match a prefix as a validated language tag rather than a lower-cased string: an alias such as `/fra` names `fr`, and a `:supported` entry that names no locale is skipped.

@@ -72,6 +72,8 @@ defmodule Localize.Plug.PutLocale do
 
   * `:gettext` is a Gettext backend module or a list of Gettext backend modules on which the locale will be set. The default is `[]` (no Gettext backends).
 
+  * `:gettext_locale` says which locales a `:gettext` backend is given. With `:known`, the default, a backend is given the one of its known locales that the locale matches, and a locale that matches none leaves the backend's locale as it was and logs a warning. With `:always`, a locale that matches none is set as its canonical BCP 47 tag, such as `fa` or `pt-BR`, with no warning: Gettext then returns each message untranslated, and `Gettext.get_locale/1` names the language, for an application that reads the Gettext locale as the current language across languages it translates at runtime.
+
   * `:param` is the name of the parameter to look for in the query, path, body, or cookie. The default is `"locale"`.
 
   * `:supported` is the list of locales the request is matched against, for an application whose locales are known only at runtime, such as a site whose languages are kept in a database. Each entry is a locale identifier string or atom, or a `t:Localize.LanguageTag.t/0`, and should be a locale Localize is configured for, or its data falls back to another locale. It may also be a `{Module, function}` or `{Module, function, args}` tuple, whose function is called with the `conn` and the plug's options, followed by `args`, and returns the list: a function that returns anything else is logged, and no locale is taken from the request. The locale found is then the validated language tag of the entry that matched, so `?locale=fr-CA` with `supported: ["en", "fr"]` sets the `fr` tag, and every source is matched against the list but two, which are taken as they stand (`:path_prefix` must name an entry exactly): the tag a localized route stores, and the locale a `{Module, function}` or `{Module, function, args}` source returns. Such a source finds the list in its options under `:supported`. The `:default` locale is not matched. The default is the locales configured for Localize.
@@ -144,6 +146,7 @@ defmodule Localize.Plug.PutLocale do
     |> validate_from(options[:from])
     |> validate_param(options[:param])
     |> validate_gettext(options[:gettext])
+    |> validate_gettext_locale()
     |> validate_default(options[:default])
     |> validate_vary(options[:vary])
     |> validate_supported(options[:supported])
@@ -201,7 +204,8 @@ defmodule Localize.Plug.PutLocale do
 
     options
     |> Keyword.get(:gettext, [])
-    |> Enum.each(&put_gettext_locale(&1, locale))
+    |> Localize.Plug.GettextLocale.put(locale, Keyword.get(options, :gettext_locale, :known))
+    |> Enum.each(&warn_no_gettext_locale(&1, locale))
 
     conn
     |> put_private(@private_key, locale)
@@ -232,18 +236,12 @@ defmodule Localize.Plug.PutLocale do
     List.last(consulted)
   end
 
-  defp put_gettext_locale(gettext_backend, locale) do
-    case Localize.Locale.gettext_locale_id(locale, gettext_backend) do
-      {:ok, gettext_locale} ->
-        Gettext.put_locale(gettext_backend, gettext_locale)
-
-      {:error, _reason} ->
-        Logger.warning(
-          "Localize.Plug.PutLocale: locale #{inspect(locale.cldr_locale_id)} does not have " <>
-            "a matching Gettext locale for backend #{inspect(gettext_backend)}. " <>
-            "No Gettext locale has been set."
-        )
-    end
+  defp warn_no_gettext_locale(gettext_backend, locale) do
+    Logger.warning(
+      "Localize.Plug.PutLocale: locale #{inspect(locale.cldr_locale_id)} does not have " <>
+        "a matching Gettext locale for backend #{inspect(gettext_backend)}. " <>
+        "No Gettext locale has been set. Give gettext_locale: :always to set it regardless."
+    )
   end
 
   # The :__localize_default__ sentinel defers the Localize.default_locale/0
@@ -781,6 +779,13 @@ defmodule Localize.Plug.PutLocale do
     end)
 
     Keyword.put(options, :gettext, backends)
+  end
+
+  defp validate_gettext_locale(options) do
+    case Localize.Plug.GettextLocale.mode(options) do
+      {:ok, mode} -> Keyword.put(options, :gettext_locale, mode)
+      {:error, exception} -> raise ArgumentError, Exception.message(exception)
+    end
   end
 
   defp validate_supported(options, supported) do

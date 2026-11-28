@@ -27,6 +27,8 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
     * `:gettext` is a Gettext backend, or a list of them, whose locale is set with Localize's. The default is none.
 
+    * `:gettext_locale` is `:known` or `:always`, and says which locales a `:gettext` backend is given, as for `Localize.Plug.PutLocale`. The default is `:known`.
+
     * `:session_key` is the session key the locale is read from on mount, the `:session_key` given to `Localize.Plug.PutLocale`. The default is `Localize.Plug.PutLocale`'s.
 
     ### Re-rendering
@@ -160,16 +162,24 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
     def on_mount(options, _params, session, socket) when is_list(options) do
       backends = gettext_backends(options)
+      gettext_locale = gettext_locale(options)
 
       _locale =
         Localize.Plug.put_locale_from_session(
           session,
-          Keyword.take(options, [:gettext, :session_key])
+          options
+          |> Keyword.take([:gettext, :session_key])
+          |> Keyword.put(:gettext_locale, gettext_locale)
         )
 
       case expand(Map.get(session, @session_key)) do
         {:ok, settings} ->
-          context = %{settings: settings, session: session, gettext: backends}
+          context = %{
+            settings: settings,
+            session: session,
+            gettext: backends,
+            gettext_locale: gettext_locale
+          }
 
           socket =
             socket
@@ -225,7 +235,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
     defp apply_target({:serve, locale}, socket, _script, _query, context) do
       if not same_locale?(Localize.get_locale(), locale) do
-        put_locale(locale, context.gettext)
+        put_locale(locale, context)
       end
 
       {:cont, socket}
@@ -271,16 +281,10 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       current.canonical_locale_id == locale.canonical_locale_id
     end
 
-    defp put_locale(locale, backends) do
+    defp put_locale(locale, context) do
       Localize.put_locale(locale)
-      Enum.each(backends, &put_gettext_locale(&1, locale))
-    end
-
-    defp put_gettext_locale(backend, locale) do
-      case Localize.Locale.gettext_locale_id(locale, backend) do
-        {:ok, gettext_locale} -> Gettext.put_locale(backend, gettext_locale)
-        {:error, _reason} -> :ok
-      end
+      _not_set = Localize.Plug.GettextLocale.put(context.gettext, locale, context.gettext_locale)
+      :ok
     end
 
     defp query_string(nil) do
@@ -293,6 +297,19 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
     defp query_string(query) do
       "?" <> query
+    end
+
+    # A `:gettext_locale` that is not valid is logged and taken as `:known`,
+    # as options that are not valid are.
+    defp gettext_locale(options) do
+      case Localize.Plug.GettextLocale.mode(options) do
+        {:ok, mode} ->
+          mode
+
+        {:error, exception} ->
+          Logger.warning("Localize.Live.LocalePrefix: " <> Exception.message(exception))
+          :known
+      end
     end
 
     defp gettext_backends(options) do

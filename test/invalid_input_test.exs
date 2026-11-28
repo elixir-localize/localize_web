@@ -102,5 +102,22 @@ defmodule Localize.InvalidInputTest do
 
       assert Gettext.get_locale(MyApp.Gettext) == "fr"
     end
+
+    test "with gettext_locale: :always sets a locale with no catalogue" do
+      assert {:ok, %{cldr_locale_id: :ja}} =
+               Localize.Plug.put_locale_from_session(%{"localize_locale" => "ja"},
+                 gettext: MyApp.Gettext,
+                 gettext_locale: :always
+               )
+
+      assert Gettext.get_locale(MyApp.Gettext) == "ja"
+    end
+
+    test "returns an error for a :gettext_locale that is not :known or :always" do
+      for value <- @garbage ++ [:sometimes] do
+        assert {:error, %Localize.InvalidValueError{}} =
+                 Localize.Plug.put_locale_from_session(@session, gettext_locale: value)
+      end
+    end
   end
 end

@@ -33,6 +33,8 @@ defmodule Localize.Plug do
 
   * `:gettext` is a Gettext backend module or a list of Gettext backend modules on which the locale will be set. The default is `[]` (no Gettext backends).
 
+  * `:gettext_locale` is `:known` or `:always`, and says which locales a `:gettext` backend is given, as for `Localize.Plug.PutLocale`. The default is `:known`.
+
   * `:session_key` is the session key the locale is read from, the `:session_key` given to `Localize.Plug.PutLocale`. The default is `"#{@session_key}"`.
 
   ### Returns
@@ -63,11 +65,15 @@ defmodule Localize.Plug do
 
   def put_locale_from_session(session, options) when is_map(session) do
     with {:ok, gettext_backends} <- gettext_backends(options),
+         {:ok, gettext_locale} <- Localize.Plug.GettextLocale.mode(options),
          {:ok, session_key} <- session_key(options),
          {:ok, locale} <- session_locale(session, session_key),
          {:ok, locale} <- Localize.validate_locale(locale) do
       Localize.put_locale(locale)
-      Enum.each(gettext_backends, &put_gettext_locale(&1, locale))
+
+      gettext_backends
+      |> Localize.Plug.GettextLocale.put(locale, gettext_locale)
+      |> Enum.each(&warn_no_gettext_locale(&1, locale))
 
       {:ok, locale}
     end
@@ -117,20 +123,14 @@ defmodule Localize.Plug do
   # A locale that Gettext has no translations for is a configuration
   # mismatch rather than an error: the locale is still set for Localize,
   # and only the Gettext locale is left alone.
-  defp put_gettext_locale(gettext_backend, locale) do
-    case Localize.Locale.gettext_locale_id(locale, gettext_backend) do
-      {:ok, gettext_locale} ->
-        Gettext.put_locale(gettext_backend, gettext_locale)
+  defp warn_no_gettext_locale(gettext_backend, locale) do
+    require Logger
 
-      {:error, _reason} ->
-        require Logger
-
-        Logger.warning(
-          "Localize.Plug.put_locale_from_session/2: locale #{inspect(locale.cldr_locale_id)} " <>
-            "does not have a matching Gettext locale for backend #{inspect(gettext_backend)}. " <>
-            "No Gettext locale has been set."
-        )
-    end
+    Logger.warning(
+      "Localize.Plug.put_locale_from_session/2: locale #{inspect(locale.cldr_locale_id)} " <>
+        "does not have a matching Gettext locale for backend #{inspect(gettext_backend)}. " <>
+        "No Gettext locale has been set. Give gettext_locale: :always to set it regardless."
+    )
   end
 
   defp gettext_backends(options) do
