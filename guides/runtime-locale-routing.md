@@ -45,7 +45,7 @@ iex> locale.cldr_locale_id
 
 Under `:prefix_others` the address alone decides, which is why `/about` is served in English even to a visitor whose session holds French: the address names the default locale.
 
-A prefix must name a supported locale exactly, ignoring case and taking `_` for `-`. It is never matched by closeness, so `/fr-ca/about` is not French where only `fr` is supported, and a page whose slug resembles a language is never taken for one:
+A prefix must name a supported locale exactly: validated, it is the same language tag as a supported locale, so `/FR/about` and `/fra/about` name `fr`. It is never matched by closeness, so `/fr-ca/about` is not French where only `fr` is supported, and a page whose slug resembles a language is never taken for one:
 
 ```elixir
 iex> {:ok, {locale, rest}} = Localize.Routes.Prefix.split("/ZH_HANT/blog", ["en", "zh-Hant"])

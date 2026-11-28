@@ -43,7 +43,7 @@ defmodule Localize.Plug.PutLocale do
 
     * `:path` will look for a locale by examining `conn.path_params`.
 
-    * `:path_prefix` will take the first segment of the path, `conn.path_info`, when it names a supported locale, ignoring case and taking `_` for `-`: `/fr/about` and `/zh-hant/about` name `fr` and `zh-Hant`. It is for addresses whose language prefix is optional, such as `/about` in the primary language beside `/fr/about`, which a `/:locale` scope cannot route, and for catch-all routes. The segment must name a supported locale exactly, so `/fr-ca/about` is not French where only `fr` is supported, and a page slug is never read as a language by closeness. The segment stays in the path for the router.
+    * `:path_prefix` will take the first segment of the path, `conn.path_info`, when, validated, it is the same language tag as a supported locale: `/fr/about` and `/zh-hant/about` name `fr` and `zh-Hant`. It is for addresses whose language prefix is optional, such as `/about` in the primary language beside `/fr/about`, which a `/:locale` scope cannot route, and for catch-all routes. The segment must name a supported locale exactly, so `/fr-ca/about` is not French where only `fr` is supported, and a page slug is never read as a language by closeness. The segment stays in the path for the router.
 
     * `:query` will look for a locale by examining `conn.query_params`.
 
@@ -667,26 +667,29 @@ defmodule Localize.Plug.PutLocale do
   # `Localize.LanguageTag.best_match/3` matches a root only to the root.
   defp validate_locale_param(locale, nil) do
     with {:ok, tag} <- Localize.validate_locale(locale) do
-      supported_match(tag, locale)
+      supported_match(tag)
     end
   end
 
-  # An identifier that is the id of the locale it resolved to names a
+  # A tag that is the same tag as the locale it resolved to names a
   # supported locale outright, and needs no scoring. That is what the
   # session holds, which is read on every request with no locale in its
-  # URL. Any other identifier is scored against the locale it resolved to,
-  # which takes about 15 microseconds.
-  defp supported_match(%Localize.LanguageTag{cldr_locale_id: locale_id} = tag, locale)
-       when is_binary(locale) do
-    if Atom.to_string(locale_id) == locale do
+  # URL. Any other tag is scored against the locale it resolved to, which
+  # takes about 15 microseconds.
+  defp supported_match(%Localize.LanguageTag{cldr_locale_id: locale_id} = tag) do
+    if resolved_locale?(tag, Localize.validate_locale(locale_id)) do
       {:ok, tag}
     else
       Localize.AcceptLanguage.supported_match(tag, nil)
     end
   end
 
-  defp supported_match(tag, _locale) do
-    Localize.AcceptLanguage.supported_match(tag, nil)
+  defp resolved_locale?(%Localize.LanguageTag{canonical_locale_id: canonical}, {:ok, resolved}) do
+    resolved.canonical_locale_id == canonical
+  end
+
+  defp resolved_locale?(_tag, {:error, _exception}) do
+    false
   end
 
   defp validate_from(options, nil), do: Keyword.put(options, :from, @default_from)

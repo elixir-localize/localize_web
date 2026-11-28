@@ -4,8 +4,6 @@ Work planned for `localize_web`. Design documents, when a task needs one, live u
 
 ## Open
 
-* [ ] **Match locales as validated tags, never as strings** — `Routes.Prefix` matches a prefix and a `:default` by downcasing and replacing `_` with `-`, and `PutLocale`'s session fast path compares `Atom.to_string(cldr_locale_id)` with the raw identifier; validate both sides and compare canonical tags.
-
 * [ ] **Set the Gettext locale without a catalogue** — `PutLocale`'s `:gettext` sets the Gettext locale only for a language with a catalogue and warns on every request for the rest (`fa`, `pt`, `zh-Hant`); an app that uses the Gettext locale as the current language needs it set regardless. Mishka gap 25.
 
 * [ ] **`LocalePrefix` under `:prefix_all`** — no outcome that serves an unprefixed page where it stands, a redirect to the default locale even where the page does not exist there, and no way to limit the routes it acts on (`/admin` → `/fa/admin`). Mishka gap 26.
@@ -23,6 +21,8 @@ Work planned for `localize_web`. Design documents, when a task needs one, live u
 * [ ] **Store only a chosen locale by default** — `Localize.Plug.PutSession` stores a locale from any source unless given `:from`, so an application gets the first-visit cookie until it opts out. Parked for 2.0: the new default breaks a LiveView in a live session that has not been given `Localize.Plug.live_session_locale/1`.
 
 ## Done
+
+* [x] **Match locales as validated tags, never as strings** — `Routes.Prefix` matches prefixes and the default by canonical tag, and `PutLocale`'s session fast path compares tags. 2026-11-28, unreleased (1.7.0).
 
 * [x] **Document the validated tag a `:supported` match returns** — the docs and the 1.5 CHANGELOG said the matched entry is returned; it is its validated tag, which is correct. Mishka gap 24. 2026-11-28, unreleased (1.7.0).
 

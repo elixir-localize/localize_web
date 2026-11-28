@@ -1057,7 +1057,7 @@ defmodule Localize.Plug.PutLocaleTest do
     end
 
     test "takes only a segment that names a supported locale, never the closest one" do
-      for path <- ["/fr-ca/about", "/de/about", "/fra/about", "/en-us"] do
+      for path <- ["/fr-ca/about", "/de/about", "/frx/about", "/en-us"] do
         conn =
           prefixed(path, [from: [:path_prefix, :accept_language], supported: ["en", "fr"]], [
             {"accept-language", "fr"}

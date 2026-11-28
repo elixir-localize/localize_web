@@ -131,7 +131,7 @@ plug Localize.Plug.PutLocale,
   supported: {MyApp.Sites, :locales}
 ```
 
-The segment is a hit only when it names a supported locale, ignoring case and taking `_` for `-`, so `/FR/about` and `/zh_hant/about` name `fr` and `zh-Hant`. Unlike an identifier in a query parameter, it is not matched by closeness: the prefix is part of the application's own addresses, so `/fr-ca/about` is not read as French where only `fr` is supported, and a page whose slug happens to resemble a language is never taken for one. The plug leaves the segment in the path, where the router matches it, and `Localize.Plug.PutLocale.get_locale_source/1` returns `:path_prefix` when it decided. Redirecting the default locale's prefix, routing both forms of an address from one router block, live navigation and building addresses in each language are covered in the [runtime locale routing guide](runtime-locale-routing.md).
+The segment is a hit only when, validated, it is the same language tag as a supported locale, so `/FR/about` and `/zh_hant/about` name `fr` and `zh-Hant`. Unlike an identifier in a query parameter, it is not matched by closeness: the prefix is part of the application's own addresses, so `/fr-ca/about` is not read as French where only `fr` is supported, and a page whose slug happens to resemble a language is never taken for one. The plug leaves the segment in the path, where the router matches it, and `Localize.Plug.PutLocale.get_locale_source/1` returns `:path_prefix` when it decided. Redirecting the default locale's prefix, routing both forms of an address from one router block, live navigation and building addresses in each language are covered in the [runtime locale routing guide](runtime-locale-routing.md).
 
 ### The :param Option
 

@@ -34,9 +34,37 @@ defmodule Localize.Routes.PrefixTest do
     end
 
     test "reads no locale from a segment that only resembles a supported one" do
-      for path <- ["/", "/about", "/fr-ca/about", "/fra", "/de/about", "/blog/fr", "/?fr", "/#fr"] do
+      for path <- [
+            "/",
+            "/about",
+            "/fr-ca/about",
+            "/frx",
+            "/fr-latn/about",
+            "/de/about",
+            "/blog/fr",
+            "/?fr",
+            "/#fr"
+          ] do
         assert Prefix.split(path, @supported) == {:ok, {nil, path}}
       end
+    end
+
+    test "reads a segment whose validated tag is a supported locale's, such as an alias" do
+      for {path, expected} <- [
+            {"/fra/about", {:fr, "/about"}},
+            {"/fre", {:fr, "/"}},
+            {"/deu/x", {:de, "/x"}}
+          ] do
+        assert {path, locale_id(Prefix.split(path, ["en", "fr", "de"]))} == {path, expected}
+      end
+    end
+
+    test "matches supported entries as validated tags, skipping one that names no locale" do
+      {:ok, french} = Localize.validate_locale("fr")
+
+      assert locale_id(Prefix.split("/fr/x", [:en, french])) == {:fr, "/x"}
+      assert locale_id(Prefix.split("/zh-hant/x", ["zh_Hant"])) == {:"zh-Hant", "/x"}
+      assert Prefix.split("/blog/x", ["en", "blog", 42]) == {:ok, {nil, "/blog/x"}}
     end
 
     test "takes the locales configured for Localize by default" do
@@ -116,6 +144,16 @@ defmodule Localize.Routes.PrefixTest do
 
     test "matches the default locale against the supported ones" do
       assert path("/fr/about", "fr-CA", default: "fr-CA") == {:ok, "/about"}
+    end
+
+    test "compares the default locale with the locale as validated tags" do
+      assert path("/fr/about", "eng", default: :en) == {:ok, "/about"}
+      assert path("/fr/about", :en, default: "EN") == {:ok, "/about"}
+    end
+
+    test "writes a prefix as the canonical tag of the supported locale, in lower case" do
+      assert Prefix.path("/about", "zh-Hant", supported: ["en", "zh_Hant"]) ==
+               {:ok, "/zh-hant/about"}
     end
 
     test "takes the default locale and the configured locales by default" do

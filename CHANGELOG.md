@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file. This projec
 
 ## [1.7.0] — Unreleased
 
+### Changed
+
+* `Localize.Routes.Prefix`, and so the `:path_prefix` source and the locale prefix plug and hook, match a prefix as a validated language tag rather than a lower-cased string: an alias such as `/fra` names `fr`, and a `:supported` entry that names no locale is skipped.
+
 ### Fixed
 
 * The `:supported` documentation of `Localize.AcceptLanguage.best_match/2`, `Localize.Plug.PutLocale` and `Localize.Plug.AcceptLanguage` said the entry that matched is returned; it is that entry's validated language tag, as the code has always returned.

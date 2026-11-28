@@ -16,7 +16,7 @@ defmodule Localize.Routes.Prefix do
 
   ### Prefixes
 
-  A first segment is a prefix only when it names a supported locale exactly, ignoring case and taking `_` for `-`: `/fr/about` and `/zh-hant/about` name `fr` and `zh-Hant`, while `/fr-ca/about` is not French where only `fr` is supported, and a page slug is never read as a language by closeness. A prefix is written as the supported locale it names, in lower case: `zh-Hant` is written `/zh-hant`.
+  A first segment is a prefix only when it names a supported locale exactly: validated with `Localize.validate_locale/1`, it is the same language tag as a supported locale, validated the same way. So `/fr/about`, `/FR/about` and `/fra/about` name `fr`, and `/zh_hant/about` names `zh-Hant`, while `/fr-ca/about` is not French where only `fr` is supported, and a page slug is never read as a language by closeness. A prefix is written as the canonical tag of the supported locale it names, in lower case: `zh-Hant` is written `/zh-hant`.
 
   ### URL modes
 
@@ -87,18 +87,7 @@ defmodule Localize.Routes.Prefix do
   def split(path, supported \\ nil)
 
   def split(path, supported) when is_list(supported) or is_nil(supported) do
-    case split_entry(path, entries(supported)) do
-      {:ok, {nil, _rest}} ->
-        {:ok, {nil, path}}
-
-      {:ok, {entry, rest}} ->
-        with {:ok, locale} <- entry_locale(entry) do
-          {:ok, {locale, rest}}
-        end
-
-      {:error, _exception} = error ->
-        error
-    end
+    split_entry(path, entries(supported))
   end
 
   def split(_path, supported) do
@@ -154,10 +143,11 @@ defmodule Localize.Routes.Prefix do
   def path(path, locale, options) when is_list(options) do
     with {:ok, mode} <- mode(options),
          {:ok, supported} <- supported(options),
-         {:ok, {_locale, rest}} <- split(path, supported),
-         {:ok, prefix} <- prefix(locale, supported),
-         {:ok, default_prefix} <- default_prefix(mode, options, supported) do
-      {:ok, join(prefix, default_prefix, rest)}
+         entries = entries(supported),
+         {:ok, {_locale, rest}} <- split_entry(path, entries),
+         {:ok, entry} <- match_entry(locale, entries),
+         {:ok, default} <- default_entry(mode, options, entries) do
+      {:ok, join(entry, default, rest)}
     end
   end
 
@@ -420,34 +410,25 @@ defmodule Localize.Routes.Prefix do
   end
 
   defp decide(:prefix_others, nil, context) do
-    serve(context.default)
+    {:serve, context.default}
   end
 
   defp decide(:prefix_others, entry, context) do
-    if normalise(entry) == normalise(context.default) do
+    if same_locale?(entry, context.default) do
       {:redirect, context.rest, 301}
     else
-      serve(entry)
+      {:serve, entry}
     end
   end
 
   defp decide(:prefix_all, nil, context) do
     entry = visitor_entry(context)
-
-    with {:ok, locale} <- entry_locale(entry) do
-      chosen = chosen_entry(entry, locale, context)
-      {:redirect, join(normalise(chosen), nil, context.rest), 302}
-    end
+    chosen = chosen_entry(entry, context)
+    {:redirect, join(chosen, nil, context.rest), 302}
   end
 
   defp decide(:prefix_all, entry, _context) do
-    serve(entry)
-  end
-
-  defp serve(entry) do
-    with {:ok, locale} <- entry_locale(entry) do
-      {:serve, locale}
-    end
+    {:serve, entry}
   end
 
   # The visitor's locale among the supported ones, or the default locale
@@ -460,8 +441,8 @@ defmodule Localize.Routes.Prefix do
     end
   end
 
-  defp chosen_entry(entry, locale, context) do
-    if exists?(context.exists, context.rest, locale) do
+  defp chosen_entry(entry, context) do
+    if exists?(context.exists, context.rest, entry) do
       entry
     else
       context.default
@@ -520,11 +501,11 @@ defmodule Localize.Routes.Prefix do
     false
   end
 
-  # The supported entry the first segment of a path names, and the path
+  # The supported locale the first segment of a path names, and the path
   # without it.
   defp split_entry("/" <> relative = path, entries) do
     {segment, tail} = first_segment(relative)
-    entry = find_entry(normalise(segment), entries)
+    entry = find_entry(segment, entries)
 
     if is_nil(entry) do
       {:ok, {nil, path}}
@@ -558,49 +539,62 @@ defmodule Localize.Routes.Prefix do
     "/" <> tail
   end
 
-  # The supported entry a normalised segment names exactly.
-  defp find_entry(nil, _entries) do
-    nil
+  # The supported locale a locale names exactly: the one whose validated
+  # tag is the same tag, so `zh_Hant`, `ZH-HANT` and `zh-Hant` all name
+  # `zh-Hant`, and `fr-CA` does not name `fr`.
+  defp find_entry(locale, entries) do
+    case validated(locale) do
+      {:ok, tag} -> Enum.find(entries, &same_locale?(&1, tag))
+      {:error, _invalid} -> nil
+    end
   end
 
-  defp find_entry("", _entries) do
-    nil
-  end
-
-  defp find_entry(key, entries) do
-    Enum.find(entries, &(normalise(&1) == key))
-  end
-
-  # The supported locales, keeping only entries of a shape that names a
-  # locale, so an entry from an application's own list never reaches a
-  # string operation it cannot take.
+  # The supported locales as validated tags, keeping only the entries that
+  # validate, so an entry from an application's own list that names no
+  # locale is never matched.
   defp entries(nil) do
-    Localize.supported_locales()
+    entries(Localize.supported_locales())
   end
 
   defp entries(supported) do
-    Enum.reject(supported, &is_nil(normalise(&1)))
+    Enum.flat_map(supported, fn entry ->
+      case validated(entry) do
+        {:ok, tag} -> [tag]
+        {:error, _invalid} -> []
+      end
+    end)
   end
 
-  defp entry_locale(%Localize.LanguageTag{cldr_locale_id: locale_id} = locale)
+  defp validated(%Localize.LanguageTag{cldr_locale_id: locale_id} = locale)
        when not is_nil(locale_id) do
     {:ok, locale}
   end
 
-  defp entry_locale(entry) do
-    Localize.validate_locale(entry)
+  defp validated(locale)
+       when is_binary(locale) or (is_atom(locale) and not is_nil(locale)) or
+              is_struct(locale, Localize.LanguageTag) do
+    Localize.validate_locale(locale)
   end
 
-  # The prefix of a locale, in lower case.
-  defp prefix(locale, supported) do
-    with {:ok, entry} <- match_entry(locale, entries(supported)) do
-      {:ok, normalise(entry)}
-    end
+  defp validated(locale) do
+    {:error,
+     Localize.InvalidValueError.exception(value: locale, expected: "a locale identifier or tag")}
   end
 
-  # The supported entry a locale names exactly, or else the one it matches.
+  # Two validated tags name the same locale when their canonical forms are
+  # the same tag.
+  defp same_locale?(%Localize.LanguageTag{} = tag, %Localize.LanguageTag{} = other) do
+    tag.canonical_locale_id == other.canonical_locale_id
+  end
+
+  defp same_locale?(_tag, _other) do
+    false
+  end
+
+  # The supported locale a locale names exactly, or else the one it
+  # matches, as `Localize.Plug.PutLocale` matches a locale.
   defp match_entry(locale, entries) do
-    entry = find_entry(normalise(locale), entries)
+    entry = find_entry(locale, entries)
 
     if is_nil(entry) do
       AcceptLanguage.supported_entry(locale, entries)
@@ -609,23 +603,27 @@ defmodule Localize.Routes.Prefix do
     end
   end
 
-  defp default_prefix(:prefix_all, _options, _supported) do
+  defp default_entry(:prefix_all, _options, _entries) do
     {:ok, nil}
   end
 
-  defp default_prefix(:prefix_others, options, supported) do
+  defp default_entry(:prefix_others, options, entries) do
     options
     |> Keyword.get(:default, Localize.default_locale())
-    |> prefix(supported)
+    |> match_entry(entries)
   end
 
   # The default locale has no prefix under `:prefix_others`, so its address
   # is the path without one. `/` in French is `/fr`, not `/fr/`.
-  defp join(prefix, prefix, rest) do
-    rest
+  defp join(entry, default, rest) do
+    if same_locale?(entry, default) do
+      rest
+    else
+      prefixed(written(entry), rest)
+    end
   end
 
-  defp join(prefix, _default_prefix, "/" <> tail) do
+  defp prefixed(prefix, "/" <> tail) do
     if tail == "" or String.starts_with?(tail, ["?", "#"]) do
       "/" <> prefix <> tail
     else
@@ -633,26 +631,12 @@ defmodule Localize.Routes.Prefix do
     end
   end
 
-  defp normalise(%Localize.LanguageTag{} = locale) do
-    locale
-    |> Localize.LanguageTag.to_string()
-    |> normalise()
-  end
-
-  defp normalise(locale) when is_atom(locale) and not is_nil(locale) do
-    locale
-    |> Atom.to_string()
-    |> normalise()
-  end
-
-  defp normalise(locale) when is_binary(locale) do
-    locale
+  # A prefix is written as the canonical tag of the supported locale, in
+  # lower case: `zh-Hant` is written `zh-hant`.
+  defp written(%Localize.LanguageTag{canonical_locale_id: canonical}) do
+    canonical
+    |> to_string()
     |> String.downcase()
-    |> String.replace("_", "-")
-  end
-
-  defp normalise(_locale) do
-    nil
   end
 
   defp mode(options) do

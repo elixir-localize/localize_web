@@ -191,7 +191,7 @@ defmodule Localize.Plug.LocalePrefixTest do
       assert Plug.Exception.status(exception) == 404
       assert Exception.message(exception) =~ ~s|"blog" is not a supported locale|
 
-      for value <- ["fr-ca", "fra", ""] do
+      for value <- ["fr-ca", "frx", ""] do
         assert_raise LocalePrefix.NotFoundError, fn ->
           request("/x/about", [], conn: %{path_params: %{"locale" => value}})
         end
