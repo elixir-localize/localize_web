@@ -44,11 +44,11 @@ defmodule Localize.Routes.Request do
   """
   @spec from_conn(Plug.Conn.t()) :: t()
   def from_conn(%Plug.Conn{} = conn) do
-    %__MODULE__{
+    struct!(__MODULE__,
       host: conn.host,
       path: "/" <> Enum.join(conn.path_info, "/"),
       session: Map.get(conn.private, :plug_session, %{}),
       assigns: conn.assigns
-    }
+    )
   end
 end

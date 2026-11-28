@@ -299,7 +299,7 @@ defmodule Localize.Plug.PutLocale do
 
   ### Examples
 
-      iex> Localize.Plug.PutLocale.get_session_key(%Plug.Conn{})
+      iex> Localize.Plug.PutLocale.get_session_key(Plug.Test.conn(:get, "/"))
       "localize_locale"
 
   """

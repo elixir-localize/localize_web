@@ -12,13 +12,13 @@ defmodule Localize.LocalizedHelpersErrorsTest do
     test "an unknown action lists the supported actions" do
       # Raised by the Phoenix helper the localized helper delegates to.
       assert_raise ArgumentError, ~r/no action :nope for .*page_en_path.*supported/s, fn ->
-        Helpers.page_path(%Plug.Conn{}, :nope, 1)
+        Helpers.page_path(Plug.Test.conn(:get, "/"), :nope, 1)
       end
     end
 
     test "params that are not a keyword list or map describe the expected call" do
       assert_raise ArgumentError, ~r/called with invalid params/, fn ->
-        Helpers.page_path(%Plug.Conn{}, :show, 1, "page=5")
+        Helpers.page_path(Plug.Test.conn(:get, "/"), :show, 1, "page=5")
       end
     end
   end

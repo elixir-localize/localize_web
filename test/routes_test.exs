@@ -75,35 +75,45 @@ defmodule Localize.Routes.Test do
   describe "Helpers" do
     test "localized path helpers" do
       Localize.put_locale(:en)
-      assert MyApp.Router.LocalizedHelpers.page_path(%Plug.Conn{}, :show, 1) == "/pages/1"
+
+      assert MyApp.Router.LocalizedHelpers.page_path(Plug.Test.conn(:get, "/"), :show, 1) ==
+               "/pages/1"
 
       Localize.put_locale(:fr)
-      assert MyApp.Router.LocalizedHelpers.page_path(%Plug.Conn{}, :show, 1) == "/pages_fr/1"
+
+      assert MyApp.Router.LocalizedHelpers.page_path(Plug.Test.conn(:get, "/"), :show, 1) ==
+               "/pages_fr/1"
     end
 
     test "localized path helper under :ja, which has no routes, renders the default locale's (:en) path" do
       Localize.put_locale(:ja)
 
-      assert MyApp.Router.LocalizedHelpers.user_face_path(%Plug.Conn{}, :index, 1) ==
+      assert MyApp.Router.LocalizedHelpers.user_face_path(Plug.Test.conn(:get, "/"), :index, 1) ==
                "/users/1/face"
     end
 
     test "localized path helper with configured :as" do
       Localize.put_locale(:fr)
-      assert MyApp.Router.LocalizedHelpers.chap_path(%Plug.Conn{}, :show, 1) == "/chapters_fr/1"
+
+      assert MyApp.Router.LocalizedHelpers.chap_path(Plug.Test.conn(:get, "/"), :show, 1) ==
+               "/chapters_fr/1"
     end
 
     test "no localized path helper" do
       Localize.put_locale(:en)
 
-      assert MyApp.Router.LocalizedHelpers.not_localized_path(%Plug.Conn{}, :show, 1) ==
+      assert MyApp.Router.LocalizedHelpers.not_localized_path(Plug.Test.conn(:get, "/"), :show, 1) ==
                "/not_localized/1"
 
       Localize.with_locale(:fr, fn ->
-        assert MyApp.Router.LocalizedHelpers.not_localized_path(%Plug.Conn{}, :show, 1) ==
+        assert MyApp.Router.LocalizedHelpers.not_localized_path(
+                 Plug.Test.conn(:get, "/"),
+                 :show,
+                 1
+               ) ==
                  "/not_localized/1"
 
-        assert MyApp.Router.LocalizedHelpers.user_face_path(%Plug.Conn{}, :index, 1,
+        assert MyApp.Router.LocalizedHelpers.user_face_path(Plug.Test.conn(:get, "/"), :index, 1,
                  thing: :other
                ) ==
                  "/users_fr/1/faces_fr?thing=other"

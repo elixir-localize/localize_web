@@ -6,6 +6,7 @@ defmodule Localize.Routes.PrefixTest do
   alias Localize.Routes.Prefix
 
   doctest Localize.Routes.Prefix
+  doctest Localize.Routes.Request
 
   @supported ["en", "fr", :"zh-Hant"]
 
@@ -416,7 +417,7 @@ defmodule Localize.Routes.PrefixTest do
     end
 
     test "takes the settings a live hook put on a socket" do
-      socket = %Phoenix.LiveView.Socket{private: %{localize_locale_prefix: @settings}}
+      socket = struct!(Phoenix.LiveView.Socket, private: %{localize_locale_prefix: @settings})
 
       assert Prefix.localized_path(socket, "/about", :de) == "/de/about"
     end
@@ -424,12 +425,12 @@ defmodule Localize.Routes.PrefixTest do
     test "logs and returns the path as it is when it cannot localize it" do
       for {source, path, locale} <- [
             {Plug.Test.conn(:get, "/about"), "/about", :fr},
-            {%Phoenix.LiveView.Socket{}, "/about", :fr},
+            {struct!(Phoenix.LiveView.Socket), "/about", :fr},
             {@settings, "/about", :pt},
             {@settings, "about", :fr},
             {%{@settings | mode: :prefix_some}, "/about", :fr},
             {42, "/about", :fr},
-            {%URI{}, "/about", :fr}
+            {URI.parse(""), "/about", :fr}
           ] do
         {result, log} = logged(fn -> Prefix.localized_path(source, path, locale) end)
 

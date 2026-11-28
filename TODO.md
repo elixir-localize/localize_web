@@ -4,8 +4,6 @@ Work planned for `localize_web`. Design documents, when a task needs one, live u
 
 ## Open
 
-* [ ] **Build structs with their constructors, not literals** — rule 15: `%NoSessionLocaleError{}` in `Localize.Plug` (two sites), `%Request{...}` in `Live.LocalePrefix`, `%__MODULE__{...}` in `Request.from_conn/1`, `%Plug.Conn{}` and `%Phoenix.LiveView.Socket{}` in four doctests, and about 28 test sites (mostly `%Plug.Conn{}` passed to helpers). No `LanguageTag` is fabricated or updated outside localize. Found 2026-11-29 with localize's `Localize.Credo.StructLiteral`.
-
 * [ ] **Warn when two Gettext locales collapse into one locale id** — `de` and `de_CH` both resolve to `de-CH` when only `de-CH` is supported, so they share one route tag and the routes and helpers can translate with different Gettext locales. `Localize.Routes.locales_from_gettext/1` should warn at compile time when a backend's locales collapse. Raised in #27.
 
 ## Blocked
@@ -23,6 +21,8 @@ Work planned for `localize_web`. Design documents, when a task needs one, live u
 * [ ] **Store only a chosen locale by default** — `Localize.Plug.PutSession` stores a locale from any source unless given `:from`, so an application gets the first-visit cookie until it opts out. Parked for 2.0: the new default breaks a LiveView in a live session that has not been given `Localize.Plug.live_session_locale/1`.
 
 ## Done
+
+* [x] **Build structs with their constructors, not literals** — rule 15: `struct!/2` and `exception/1` in `lib`, `Plug.Test.conn/2` and `struct!/2` in doctests and tests; `Request.from_conn/1`'s doctest now runs. 2026-11-29.
 
 * [x] **Switcher order and extra fields** — `LanguageSwitcher.links/2` takes a list that keeps its order, of pairs or maps whose other keys come back in `:data`; the current entry is matched by validated tag, not string. Mishka gap 30. 2026-11-28, unreleased (1.7.0).
 

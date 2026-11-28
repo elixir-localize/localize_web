@@ -175,7 +175,7 @@ defmodule Localize.LiveLocalePrefixTest do
                      [gettext: MyApp.Gettext, gettext_locale: mode],
                      %{},
                      session,
-                     %Phoenix.LiveView.Socket{}
+                     struct!(Phoenix.LiveView.Socket)
                    )
         end)
 
@@ -190,7 +190,7 @@ defmodule Localize.LiveLocalePrefixTest do
             [gettext: MyApp.Gettext, gettext_locale: :sometimes],
             %{},
             %{"localize_locale" => "fr"},
-            %Phoenix.LiveView.Socket{}
+            struct!(Phoenix.LiveView.Socket)
           )
         end)
 
@@ -352,7 +352,7 @@ defmodule Localize.LiveLocalePrefixTest do
 
   describe "without settings in the session" do
     test "logs and leaves navigations unchecked" do
-      socket = %Phoenix.LiveView.Socket{}
+      socket = struct!(Phoenix.LiveView.Socket)
 
       log =
         capture_log(fn ->

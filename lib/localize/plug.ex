@@ -80,7 +80,7 @@ defmodule Localize.Plug do
   end
 
   def put_locale_from_session(_session, _options) do
-    {:error, %NoSessionLocaleError{}}
+    {:error, NoSessionLocaleError.exception([])}
   end
 
   @doc """
@@ -159,7 +159,7 @@ defmodule Localize.Plug do
   defp session_locale(session, session_key) do
     case Map.fetch(session, session_key) do
       {:ok, locale} -> {:ok, locale}
-      :error -> {:error, %NoSessionLocaleError{}}
+      :error -> {:error, NoSessionLocaleError.exception([])}
     end
   end
 

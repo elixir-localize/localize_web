@@ -111,7 +111,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
     ### Examples
 
-        iex> Localize.Live.LocalePrefix.get_settings(%Phoenix.LiveView.Socket{})
+        iex> Localize.Live.LocalePrefix.get_settings(struct!(Phoenix.LiveView.Socket))
         nil
 
     """
@@ -215,12 +215,13 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       {script, path} = Prefix.__split_script__(uri_path || "/", socket)
       check_locale_param!(socket, host, path, settings)
 
-      request = %Request{
-        host: host,
-        path: path,
-        session: context.session,
-        assigns: socket.assigns
-      }
+      request =
+        struct!(Request,
+          host: host,
+          path: path,
+          session: context.session,
+          assigns: socket.assigns
+        )
 
       target =
         Prefix.target(path, Localize.get_locale(),

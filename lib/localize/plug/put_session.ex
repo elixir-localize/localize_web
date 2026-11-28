@@ -87,7 +87,7 @@ defmodule Localize.Plug.PutSession do
 
   ### Examples
 
-      iex> Localize.Plug.PutSession.stored?(%Plug.Conn{})
+      iex> Localize.Plug.PutSession.stored?(Plug.Test.conn(:get, "/"))
       false
 
       # In a plug that runs after `Localize.Plug.PutSession`.

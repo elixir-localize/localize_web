@@ -123,18 +123,18 @@ defmodule SubsetLocales.Test do
     test "an action outside the current locale's routes gets the default locale's route" do
       Localize.put_locale(:"it-CH")
 
-      assert Helpers.page_path(%Plug.Conn{}, :index) == "/comments"
+      assert Helpers.page_path(Plug.Test.conn(:get, "/"), :index) == "/comments"
       assert Helpers.page_url(MyApp.Endpoint, :index) == "http://localhost/comments"
     end
 
     test "an action of the same helper with a route in the locale keeps it" do
       # `get "/pages/:page"` shares `page_path` with the comments and is in every locale.
       Localize.put_locale(:"it-CH")
-      assert Helpers.page_path(%Plug.Conn{}, :show, 1) == "/pages_it/1"
+      assert Helpers.page_path(Plug.Test.conn(:get, "/"), :show, 1) == "/pages_it/1"
     end
 
     test "falls back to the first locale with the route when the default has none" do
-      assert Helpers.chap_path(%Plug.Conn{}, :show, 1) == "/chapters_fr/1"
+      assert Helpers.chap_path(Plug.Test.conn(:get, "/"), :show, 1) == "/chapters_fr/1"
     end
   end
 

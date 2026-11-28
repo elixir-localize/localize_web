@@ -27,18 +27,18 @@ defmodule Localize.RouterCompileTest do
 
   test "localized helpers dispatch on the current locale", %{helpers: helpers} do
     Localize.put_locale(:fr)
-    assert helpers.page_path(%Plug.Conn{}, :show, 1) == "/pages_fr/1"
-    assert helpers.user_face_path(%Plug.Conn{}, :index, 1) == "/users_fr/1/faces_fr"
+    assert helpers.page_path(Plug.Test.conn(:get, "/"), :show, 1) == "/pages_fr/1"
+    assert helpers.user_face_path(Plug.Test.conn(:get, "/"), :index, 1) == "/users_fr/1/faces_fr"
 
     Localize.put_locale(:en)
-    assert helpers.page_path(%Plug.Conn{}, :show, 1) == "/pages/1"
+    assert helpers.page_path(Plug.Test.conn(:get, "/"), :show, 1) == "/pages/1"
   end
 
   test "localized helpers raise for an unknown action", %{helpers: helpers} do
     Localize.put_locale(:en)
 
     assert_raise ArgumentError, ~r/no action :nope/, fn ->
-      helpers.page_path(%Plug.Conn{}, :nope, 1)
+      helpers.page_path(Plug.Test.conn(:get, "/"), :nope, 1)
     end
   end
 

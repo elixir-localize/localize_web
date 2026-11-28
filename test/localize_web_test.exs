@@ -19,13 +19,13 @@ defmodule LocalizeWebTest do
   end
 
   test "PutLocale.get_locale returns nil when no locale set" do
-    conn = %Plug.Conn{private: %{}}
+    conn = Plug.Test.conn(:get, "/")
     assert Localize.Plug.PutLocale.get_locale(conn) == nil
   end
 
   test "PutLocale.get_locale returns locale when set" do
     {:ok, locale} = Localize.validate_locale(:en)
-    conn = %Plug.Conn{private: %{localize_locale: locale}}
+    conn = Plug.Conn.put_private(Plug.Test.conn(:get, "/"), :localize_locale, locale)
     assert Localize.Plug.PutLocale.get_locale(conn) == locale
   end
 

@@ -198,7 +198,7 @@ defmodule Localize.Plug.LocalePrefix do
 
   ### Examples
 
-      iex> Localize.Plug.LocalePrefix.get_settings(%Plug.Conn{})
+      iex> Localize.Plug.LocalePrefix.get_settings(Plug.Test.conn(:get, "/"))
       nil
 
   """
