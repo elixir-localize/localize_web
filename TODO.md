@@ -4,6 +4,8 @@ Work planned for `localize_web`. Design documents, when a task needs one, live u
 
 ## Open
 
+* [ ] **Stop handling locales as text** — rule 13 forbids downcasing, splitting or assembling a locale as a string. Sites: `Routes` `#{locale}`/`#{language}`/`#{territory}` and `:locale`/`:language`/`:territory` segments (`routes.ex` 1107–1113, 1172–1180); `Prefix`'s written prefix (`prefix.ex` 710, the 2026-11-25 lower-case convention); `LocalizedHelpers.strip_locale/1,2` and `strip_locale_by_id/2` (a regex and `_` split on locale names, `localized_helpers.ex` 675–690); `AcceptLanguage.tokenize/1` downcasing the header and returning `"en-us"` strings; `PutLocale.locale_from_host/2` building `"und-#{territory}"` (`put_locale.ex` 472). The URL segments need a localize function that writes a tag for a URL; the rest work on tags or subtags. Found 2026-11-29.
+
 * [ ] **Warn when two Gettext locales collapse into one locale id** — `de` and `de_CH` both resolve to `de-CH` when only `de-CH` is supported, so they share one route tag and the routes and helpers can translate with different Gettext locales. `Localize.Routes.locales_from_gettext/1` should warn at compile time when a backend's locales collapse. Raised in #27.
 
 ## Blocked
