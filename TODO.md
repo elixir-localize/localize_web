@@ -8,7 +8,7 @@ Work planned for `localize_web`. Design documents, when a task needs one, live u
 
 ## Blocked
 
-* [ ] **Rename `cldr_locale_id` for localize 1.12** — localize `main` (`112f44d4`) renames the tag field to `matched_locale_id` (the configured locale serving data) and adds `resolved_locale_id` (the locale itself); `LanguageTag.new/1` leaves `matched_locale_id` nil. Each of 43 uses in `lib` (10 files), 96 in `test` and 3 in guides is renamed by reading the site; `test/support/router.ex` reads it from `new!/1` and no longer compiles. Blocked on `localize ~> 1.12`.
+* [ ] **Rename `cldr_locale_id` for localize 1.12** — localize `main` (`112f44d4`) renames the tag field to `matched_locale_id` (the configured locale serving data) and adds `resolved_locale_id` (the locale itself); `LanguageTag.new/1` leaves `matched_locale_id` nil. Each of 43 uses in `lib` (10 files), 96 in `test` and 3 in guides is renamed by reading the site; `test/support/router.ex` reads it from `new!/1` and no longer compiles. Also compare `AcceptLanguage`'s `presented_locale/2` languages with `LanguageTag.requested_subtags/1` (a validated `und` holds `:en`); route `#{language}`/`#{territory}` segments stay maximized, as documented (`en` → `us`). Blocked on `localize ~> 1.12`.
 
 * [ ] **Name a switcher's language in itself when it is not a supported locale** — `LanguageSwitcher` names `fa` "Persian" where `fa` is not in Localize's `:supported_locales`. Fixed in localize `main` (`88e46738`, no switcher change needed: `fa` loaded is named "فارسی"); blocked on `localize ~> 1.12`, then bump the requirement, test it, and document loading each listed language once with `Localize.Locale.load_and_store/1`. Mishka gap 30.
 
