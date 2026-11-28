@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file. This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.7.0] — Unreleased
+
+### Fixed
+
+* The `:supported` documentation of `Localize.AcceptLanguage.best_match/2`, `Localize.Plug.PutLocale` and `Localize.Plug.AcceptLanguage` said the entry that matched is returned; it is that entry's validated language tag, as the code has always returned.
+
 ## [1.6.0] — 2026-11-28
 
 ### Added
@@ -20,9 +26,9 @@ All notable changes to this project will be documented in this file. This projec
 
 ### Added
 
-* `Localize.Plug.PutLocale` and `Localize.Plug.AcceptLanguage` take a `:supported` option: a list of locales, or a `{Module, function}` called with the `conn`, for an application whose locales are known only at runtime. Every source is matched against it and the entry that matched is the locale.
+* `Localize.Plug.PutLocale` and `Localize.Plug.AcceptLanguage` take a `:supported` option: a list of locales, or a `{Module, function}` called with the `conn`, for an application whose locales are known only at runtime. Every source is matched against it and the locale is the validated language tag of the entry that matched.
 
-* `Localize.AcceptLanguage.best_match/2` takes a `:supported` list and returns the entry that matched.
+* `Localize.AcceptLanguage.best_match/2` takes a `:supported` list and returns the validated language tag of the entry that matched.
 
 * `Localize.HTML.LanguageSwitcher` renders links to a page in each of its languages, each named in itself and cased for a menu, with `lang`, `dir` and `aria-current`; `links/2` returns the entries for markup of your own. Requires `localize ~> 1.10`.
 

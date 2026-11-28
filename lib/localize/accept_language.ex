@@ -100,8 +100,12 @@ defmodule Localize.AcceptLanguage do
     whose languages are kept in a database. Each entry is a locale
     identifier string or atom, or a `t:Localize.LanguageTag.t/0`, and
     should be a locale Localize is configured for, or its data falls
-    back to another locale. The locale returned is the entry that
-    matched, so `en-AU` matched against `["en", "de"]` returns `en`.
+    back to another locale. The locale returned is the validated
+    language tag of the entry that matched, so `en-AU` matched against
+    `["en", "de"]` returns the `en` tag, and `pt-BR` matched against
+    `["pt-br"]` returns the `pt-BR` tag. To learn which entry was chosen,
+    validate the entries with `Localize.validate_locale/1` and compare
+    their tags with the one returned.
     The default is the locales configured for Localize, and the locale
     returned is then the one the header asked for.
 
@@ -186,8 +190,8 @@ defmodule Localize.AcceptLanguage do
   # matches across languages, the supported locale is returned, so its
   # language is the one being served.
   #
-  # With a list, the entry that matched is returned, validated, so the
-  # caller learns which of its own locales was chosen.
+  # With a list, the validated tag of the entry that matched is returned,
+  # so the locale served is one of the caller's own.
   #
   # `Localize.Plug.PutLocale` applies the same test to an identifier in the
   # URL, a form, a cookie, the session or the host, so that the header and

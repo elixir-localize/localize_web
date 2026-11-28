@@ -119,7 +119,7 @@ defmodule MyApp.Sites do
 end
 ```
 
-The URL, the session, the accept-language header and every other source but a localized route and a `{Module, function}` source are then matched against the list, and the locale found is the entry that matched: `accept-language: de-CH, en;q=0.5` with `["en", "fr"]` sets `en`, where matching against configured locales that include German would have set a `de-CH` tag. Each entry should be a locale Localize is configured for, since one that is not is formatted with another locale's data. `Localize.Plug.AcceptLanguage` takes the same option, and `Localize.AcceptLanguage.best_match/2` takes a list.
+The URL, the session, the accept-language header and every other source but a localized route and a `{Module, function}` source are then matched against the list, and the locale found is the validated language tag of the entry that matched: `accept-language: de-CH, en;q=0.5` with `["en", "fr"]` sets the `en` tag, where matching against configured locales that include German would have set a `de-CH` tag. Each entry should be a locale Localize is configured for, since one that is not is formatted with another locale's data. `Localize.Plug.AcceptLanguage` takes the same option, and `Localize.AcceptLanguage.best_match/2` takes a list.
 
 ### A language prefix on the path
 
@@ -273,11 +273,10 @@ defmodule MyAppWeb.Locale do
         nil
 
       lang ->
-        # "en_US.UTF-8" → "en-US"; "C" / "POSIX" → nil
+        # "en_US.UTF-8" → "en_US", which Localize validates as en-US; "C" / "POSIX" → nil
         lang
         |> String.split(".")
         |> hd()
-        |> String.replace("_", "-")
         |> case do
           "C" -> nil
           "POSIX" -> nil

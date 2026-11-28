@@ -15,7 +15,7 @@ defmodule Localize.Plug.AcceptLanguage do
   * `:no_match_log_level` determines the logging level for the case when no matching locale is configured to meet the user's
     request. The default is `:warning`. If set to `nil` then no logging is performed.
 
-  * `:supported` is the list of locales the header is matched against, as for `Localize.AcceptLanguage.best_match/2`. It may also be a `{Module, function}` or `{Module, function, args}` tuple, whose function is called with the `conn` and the plug's options, followed by `args`, and returns the list, for an application that learns its locales from the request: a site found from the host, whose languages are kept in a database. The locale set is then the entry that matched. The default is the locales configured for Localize.
+  * `:supported` is the list of locales the header is matched against, as for `Localize.AcceptLanguage.best_match/2`. It may also be a `{Module, function}` or `{Module, function, args}` tuple, whose function is called with the `conn` and the plug's options, followed by `args`, and returns the list, for an application that learns its locales from the request: a site found from the host, whose languages are kept in a database. The locale set is then the validated language tag of the entry that matched. The default is the locales configured for Localize.
 
   ### Examples
 
