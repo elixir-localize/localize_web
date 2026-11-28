@@ -7,8 +7,20 @@ defmodule Localize.LiveLocalePrefixTest.Sites do
     :prefix_others
   end
 
+  def published?(%Localize.Routes.Request{}, "/draft", _locale) do
+    false
+  end
+
   def published?(%Localize.Routes.Request{}, rest, locale) do
     rest != "/news" or locale.cldr_locale_id == :en
+  end
+
+  def stored_locale(%Localize.Routes.Request{}, "/legal") do
+    "de"
+  end
+
+  def stored_locale(%Localize.Routes.Request{}, _path) do
+    nil
   end
 end
 
@@ -45,12 +57,26 @@ defmodule Localize.LiveLocalePrefixTest.PageLive do
   end
 end
 
+defmodule Localize.LiveLocalePrefixTest.AdminPlug do
+  @behaviour Plug
+
+  @impl Plug
+  def init(options) do
+    options
+  end
+
+  @impl Plug
+  def call(conn, _options) do
+    Plug.Conn.send_resp(conn, 200, to_string(Localize.get_locale().cldr_locale_id))
+  end
+end
+
 defmodule Localize.LiveLocalePrefixTest.Router do
   use Phoenix.Router
   import Phoenix.LiveView.Router
   import Localize.Routes, only: [locale_prefix: 1]
 
-  alias Localize.LiveLocalePrefixTest.{PageLive, Sites}
+  alias Localize.LiveLocalePrefixTest.{AdminPlug, PageLive, Sites}
 
   pipeline :browser do
     plug(:fetch_session)
@@ -60,15 +86,23 @@ defmodule Localize.LiveLocalePrefixTest.Router do
       supported: ["en", "fr", "de"],
       default: "en"
     )
+  end
 
+  pipeline :locale_prefix do
     plug(Localize.Plug.LocalePrefix,
       mode: {Sites, :url_mode},
-      exists?: {Sites, :published?}
+      exists?: {Sites, :published?},
+      unprefixed_locale: {Sites, :stored_locale}
     )
   end
 
-  scope "/" do
+  scope "/admin" do
     pipe_through(:browser)
+    get("/", AdminPlug, [])
+  end
+
+  scope "/" do
+    pipe_through([:browser, :locale_prefix])
 
     live_session :default,
       on_mount: [{Localize.Live.LocalePrefix, gettext: MyApp.Gettext}],
@@ -77,6 +111,8 @@ defmodule Localize.LiveLocalePrefixTest.Router do
         live("/about", PageLive, :about)
         live("/news", PageLive, :news)
         live("/contact", PageLive, :contact)
+        live("/legal", PageLive, :legal)
+        live("/draft", PageLive, :draft)
       end
     end
   end
@@ -220,6 +256,21 @@ defmodule Localize.LiveLocalePrefixTest do
       assert_redirect(view, "/en/news")
     end
 
+    test "serves a page stored with no prefix where it stands, in its locale, under :prefix_all" do
+      {:ok, view, _html} = live(prefix_all_conn(), "/fr/about")
+
+      html = render_hook(view, "patch", %{"to" => "/legal?page=2"})
+      assert text(html, "locale") == "de"
+      assert text(html, "gettext") == "de"
+    end
+
+    test "serves a page where it stands when :exists? says it is in neither locale" do
+      {:ok, view, _html} = live(prefix_all_conn(), "/fr/about")
+
+      html = render_hook(view, "patch", %{"to" => "/draft"})
+      assert text(html, "locale") == "fr"
+    end
+
     test "ends the LiveView for a locale parameter naming no supported locale" do
       Process.flag(:trap_exit, true)
       {:ok, view, _html} = live(build_conn(), "/fr/about")
@@ -240,12 +291,26 @@ defmodule Localize.LiveLocalePrefixTest do
     end
   end
 
+  describe "routes outside the plug's pipeline" do
+    test "keep their address under :prefix_all, in the visitor's locale" do
+      session = %{"localize_locale" => "fr"}
+
+      admin = get(Plug.Test.init_test_session(prefix_all_conn(), session), "/admin")
+      assert {admin.status, admin.resp_body} == {200, "fr"}
+
+      about = get(Plug.Test.init_test_session(prefix_all_conn(), session), "/about")
+      assert redirected_to(about, 302) == "/fr/about"
+    end
+  end
+
   describe "parity with the plug" do
     test "an HTTP request and a navigation to the same address make the same decision" do
       for {conn_fun, from, to, expected} <- [
             {&build_conn/0, "/fr/about", "/en/about", {:redirect, "/about"}},
             {&build_conn/0, "/fr/about", "/de/about", {:locale, "de"}},
-            {&prefix_all_conn/0, "/fr/about", "/news", {:redirect, "/en/news"}}
+            {&prefix_all_conn/0, "/fr/about", "/news", {:redirect, "/en/news"}},
+            {&prefix_all_conn/0, "/fr/about", "/legal", {:locale, "de"}},
+            {&prefix_all_conn/0, "/fr/about", "/draft", {:locale, "fr"}}
           ] do
         http = get(Plug.Test.init_test_session(conn_fun.(), %{"localize_locale" => "fr"}), to)
         {:ok, view, _html} = live(conn_fun.(), from)
@@ -278,7 +343,8 @@ defmodule Localize.LiveLocalePrefixTest do
                  "default" => "en",
                  "supported" => ["en", "fr", "de"],
                  "param" => "locale",
-                 "exists?" => {Localize.LiveLocalePrefixTest.Sites, :published?}
+                 "exists?" => {Localize.LiveLocalePrefixTest.Sites, :published?},
+                 "unprefixed_locale" => {Localize.LiveLocalePrefixTest.Sites, :stored_locale}
                }
              } = Localize.Live.LocalePrefix.session(conn)
     end

@@ -193,7 +193,7 @@ defmodule Localize.Routes.PrefixTest do
       end
     end
 
-    def published?(rest, locale, published \\ %{"/about" => [:en, :fr]}) do
+    def published?(rest, locale, published \\ %{"/about" => [:en, :fr], "/news" => [:en]}) do
       locale.cldr_locale_id in Map.get(published, rest, [])
     end
 
@@ -239,7 +239,7 @@ defmodule Localize.Routes.PrefixTest do
       for exists <- [
             &published?/2,
             {__MODULE__, :published?},
-            {__MODULE__, :published?, [%{"/about" => [:en, :fr]}]}
+            {__MODULE__, :published?, [%{"/about" => [:en, :fr], "/news" => [:en]}]}
           ] do
         options = [mode: :prefix_all, exists?: exists]
 
@@ -249,10 +249,37 @@ defmodule Localize.Routes.PrefixTest do
       end
     end
 
+    test "serves a page where it stands when :exists? says it is in neither the visitor's locale nor the default" do
+      options = [mode: :prefix_all, exists?: &published?/2]
+
+      assert target("/draft", :fr, options) == {:serve, :fr}
+      assert target("/draft?page=2", :fr, options) == {:serve, :fr}
+      assert target("/draft", "zh-Hant", options) == {:serve, :"zh-Hant"}
+      assert target("/draft", :ja, options) == {:serve, :en}
+      assert target("/draft", nil, options) == {:serve, :en}
+    end
+
+    test "asks :exists? of the visitor's locale, then the default locale, once each" do
+      test_pid = self()
+
+      exists = fn rest, locale ->
+        send(test_pid, {:asked, rest, locale.cldr_locale_id})
+        false
+      end
+
+      target("/draft?page=2#top", :fr, mode: :prefix_all, exists?: exists)
+      assert_received {:asked, "/draft", :fr}
+      assert_received {:asked, "/draft", :en}
+
+      target("/draft", :en, mode: :prefix_all, exists?: exists)
+      assert_received {:asked, "/draft", :en}
+      refute_received {:asked, _rest, _locale}
+    end
+
     test "takes anything :exists? returns but true as false" do
       for answer <- [false, nil, :yes, "true", {:ok, true}] do
         options = [mode: :prefix_all, exists?: fn _rest, _locale -> answer end]
-        assert target("/about", :fr, options) == {:redirect, "/en/about", 302}
+        assert target("/about", :fr, options) == {:serve, :fr}
       end
     end
 
@@ -262,6 +289,43 @@ defmodule Localize.Routes.PrefixTest do
       assert target("/fr/about", :fr, exists?: refuse) == {:serve, :fr}
       assert target("/about", :fr, exists?: refuse) == {:serve, :en}
       assert target("/fr/about", :fr, mode: :prefix_all, exists?: refuse) == {:serve, :fr}
+    end
+
+    def stored_locale(rest, stored \\ %{"/no-lang" => "zh_Hant", "/old" => "fr-CA"}) do
+      Map.get(stored, rest)
+    end
+
+    test "serves a page stored with no prefix where it stands, in its locale, under :prefix_all" do
+      for unprefixed <- [
+            &stored_locale/1,
+            {__MODULE__, :stored_locale},
+            {__MODULE__, :stored_locale, [%{"/no-lang" => "zh_Hant", "/old" => "fr-CA"}]}
+          ] do
+        options = [mode: :prefix_all, unprefixed_locale: unprefixed]
+
+        assert target("/no-lang", :fr, options) == {:serve, :"zh-Hant"}
+        assert target("/no-lang?page=2", :fr, options) == {:serve, :"zh-Hant"}
+        assert target("/no-lang#top", :fr, options) == {:serve, :"zh-Hant"}
+        assert target("/old", :en, options) == {:serve, :fr}
+        assert target("/about", :fr, options) == {:redirect, "/fr/about", 302}
+      end
+    end
+
+    test "redirects a path :unprefixed_locale gives no supported locale for" do
+      for answer <- [nil, false, true, "ja", "blog", :"", 42] do
+        options = [mode: :prefix_all, unprefixed_locale: fn _rest -> answer end]
+        assert target("/about", :fr, options) == {:redirect, "/fr/about", 302}, inspect(answer)
+      end
+    end
+
+    test "consults :unprefixed_locale only for a path with no prefix under :prefix_all" do
+      refuse = fn _rest -> flunk("called") end
+
+      assert target("/about", :fr, unprefixed_locale: refuse) == {:serve, :en}
+      assert target("/fr/about", :fr, unprefixed_locale: refuse) == {:serve, :fr}
+
+      assert target("/fr/about", :en, mode: :prefix_all, unprefixed_locale: refuse) ==
+               {:serve, :fr}
     end
 
     test "matches the default locale against the supported ones" do
@@ -279,7 +343,9 @@ defmodule Localize.Routes.PrefixTest do
             {"/about", [supported: "fr"]},
             {"/about", [exists?: fn _rest -> true end]},
             {"/about", [exists?: "published"]},
-            {"/about", [exists?: {"Pages", :published?}]}
+            {"/about", [exists?: {"Pages", :published?}]},
+            {"/about", [unprefixed_locale: fn _rest, _other -> "fr" end]},
+            {"/about", [unprefixed_locale: "fr"]}
           ] do
         assert {:error, %{__exception__: true}} = target(path, :fr, options),
                inspect({path, options})

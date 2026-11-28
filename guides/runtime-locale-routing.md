@@ -102,6 +102,34 @@ Phoenix answers a request with the first route that matches it, and a parameter 
 
 One overlap cannot be checked: with `/` in the block, its copy `/:locale` matches every path of one segment, so a mistyped `~p"/abuot"` is not reported as an unknown route.
 
+`Localize.Plug.LocalePrefix` acts on every route whose scope pipes through it, so routes with no locale prefix, such as an admin, an API or a health check, belong in a scope without it. Under `:prefix_all` it would otherwise send `/admin` to `/fr/admin`, which no route answers. Give the plug a pipeline of its own and pipe it only where the localized routes are:
+
+```elixir
+pipeline :browser do
+  plug :accepts, ["html"]
+  plug :fetch_session
+  plug Localize.Plug.PutLocale,
+    from: [:path_prefix, :session, :accept_language],
+    gettext: MyAppWeb.Gettext
+end
+
+pipeline :locale_prefix do
+  plug Localize.Plug.LocalePrefix, mode: :prefix_all
+end
+
+scope "/admin", MyAppWeb.Admin do
+  pipe_through :browser
+  live "/", DashboardLive
+end
+
+scope "/", MyAppWeb do
+  pipe_through [:browser, :locale_prefix]
+  # the locale_prefix block and live session above
+end
+```
+
+`PutLocale` still sets the visitor's locale for `/admin`, and the plug leaves its address alone. The live hook acts only in the live sessions that name it, so `/admin` needs a live session of its own without `Localize.Live.LocalePrefix`.
+
 A prefixed copy also matches a first segment that is not a locale, such as `/blog/about`. `Localize.Plug.LocalePrefix` answers it with a `404`: it raises `Localize.Plug.LocalePrefix.NotFoundError`, whose `plug_status` is `404`, so Phoenix renders the application's not-found page, as for an address no route matches.
 
 ## A CMS with a catch-all route
@@ -115,14 +143,23 @@ pipeline :browser do
   plug Localize.Plug.PutLocale,
     from: [:path_prefix, :session, :accept_language],
     supported: {MyApp.Sites, :locales}
+end
+
+pipeline :pages do
   plug Localize.Plug.LocalePrefix,
     mode: {MyApp.Sites, :url_mode},
     default: {MyApp.Sites, :default_locale},
-    exists?: {MyApp.Pages, :published?}
+    exists?: {MyApp.Pages, :published?},
+    unprefixed_locale: {MyApp.Pages, :unprefixed_locale}
+end
+
+scope "/admin", MyAppWeb.Admin do
+  pipe_through :browser
+  live "/", DashboardLive
 end
 
 scope "/", MyAppWeb do
-  pipe_through :browser
+  pipe_through [:browser, :pages]
 
   live_session :pages,
     on_mount: [Localize.Live.LocalePrefix],
@@ -132,7 +169,13 @@ scope "/", MyAppWeb do
 end
 ```
 
-`Localize.Plug.LocalePrefix` calls its functions with a `Localize.Routes.Request`, which holds the host, the path, the session and the assigns. `Localize.Live.LocalePrefix` calls `:exists?` with one built from the navigation, so a function that finds the site from the host works for both. `:exists?` is consulted for a `302` under `:prefix_all`: a page with no edition in the visitor's language is redirected to the default locale's address instead.
+Only the catch-all scope pipes through `Localize.Plug.LocalePrefix`, so a route Phoenix owns, such as `/admin`, keeps its address under `:prefix_all` even when an author publishes a page at `/en/admin`: the static route wins the match, and the URL mode is never applied to it.
+
+`Localize.Plug.LocalePrefix` calls its functions with a `Localize.Routes.Request`, which holds the host, the path, the session and the assigns. `Localize.Live.LocalePrefix` calls `:exists?` and `:unprefixed_locale` with one built from the navigation, so a function that finds the site from the host works for both. Under `:prefix_all`, for an address with no prefix:
+
+* **`:unprefixed_locale`** returns the locale of a page stored at the address with no prefix, which is served where it stands in that locale rather than moved under a language it does not have.
+
+* **`:exists?`** is asked of the visitor's language and then the default locale, and the address is redirected to the first that has the page. A page in neither is served where it stands, in the visitor's language, so the application answers with its not-found page rather than redirecting to one.
 
 ```elixir
 defmodule MyApp.Sites do
@@ -159,6 +202,11 @@ end
 defmodule MyApp.Pages do
   def published?(%Localize.Routes.Request{host: host}, path, locale) do
     MyApp.Repo.exists?(MyApp.Pages.edition_query(host, path, locale))
+  end
+
+  # The locale of a page stored at a path with no prefix, or nil.
+  def unprefixed_locale(%Localize.Routes.Request{host: host}, path) do
+    MyApp.Repo.one(MyApp.Pages.stored_locale_query(host, path))
   end
 end
 ```

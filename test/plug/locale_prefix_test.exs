@@ -62,13 +62,21 @@ defmodule Localize.Plug.LocalePrefixTest do
         %Localize.Routes.Request{} = _request,
         rest,
         locale,
-        published \\ %{"/about" => [:en, :fr]}
+        published \\ %{"/about" => [:en, :fr], "/news" => [:en]}
       ) do
     locale.cldr_locale_id in Map.get(published, rest, [])
   end
 
   def bad_mode(_conn) do
     :prefix_some
+  end
+
+  def stored_locale(
+        %Localize.Routes.Request{} = _request,
+        path,
+        stored \\ %{"/no-lang" => "de", "/elsewhere" => "ja"}
+      ) do
+    Map.get(stored, path)
   end
 
   describe "under :prefix_others" do
@@ -146,7 +154,7 @@ defmodule Localize.Plug.LocalePrefixTest do
     test "redirects to the default locale when :exists? says the page is not in the visitor's" do
       for exists <- [
             {__MODULE__, :published?},
-            {__MODULE__, :published?, [%{"/about" => [:en, :fr]}]}
+            {__MODULE__, :published?, [%{"/about" => [:en, :fr], "/news" => [:en]}]}
           ] do
         options = [mode: :prefix_all, exists?: exists]
         french = [headers: [{"accept-language", "fr"}]]
@@ -156,6 +164,42 @@ defmodule Localize.Plug.LocalePrefixTest do
         assert redirect(request("/about", options, german)) == {302, ["/en/about"], true}
         assert redirect(request("/news", options, french)) == {302, ["/en/news"], true}
       end
+    end
+
+    test "serves a page where it stands when :exists? says it is in neither the visitor's locale nor the default" do
+      options = [mode: :prefix_all, exists?: {__MODULE__, :published?}]
+
+      assert served(request("/draft", options, headers: [{"accept-language", "fr"}])) ==
+               {false, :fr, :accept_language}
+
+      assert served(request("/draft", options)) == {false, :en, :default}
+    end
+  end
+
+  describe "under :prefix_all with :unprefixed_locale" do
+    test "serves a page stored with no prefix where it stands, in its locale" do
+      for unprefixed <- [
+            {__MODULE__, :stored_locale},
+            {__MODULE__, :stored_locale, [%{"/no-lang" => "de"}]}
+          ] do
+        options = [mode: :prefix_all, unprefixed_locale: unprefixed]
+        french = [headers: [{"accept-language", "fr"}]]
+
+        assert served(request("/no-lang?page=2", options, french)) == {false, :de, :default}
+        assert redirect(request("/about", options, french)) == {302, ["/fr/about"], true}
+      end
+    end
+
+    test "redirects a path whose stored locale is not supported" do
+      options = [mode: :prefix_all, unprefixed_locale: {__MODULE__, :stored_locale}]
+
+      assert redirect(request("/elsewhere", options, headers: [{"accept-language", "fr"}])) ==
+               {302, ["/fr/elsewhere"], true}
+    end
+
+    test "is not consulted under :prefix_others" do
+      options = [unprefixed_locale: {__MODULE__, :stored_locale}]
+      assert served(request("/no-lang", options)) == {false, :en, :default}
     end
   end
 
@@ -234,7 +278,8 @@ defmodule Localize.Plug.LocalePrefixTest do
                default: Localize.LanguageTag.new!("de"),
                supported: ["de", "fr"],
                param: "locale",
-               exists?: nil
+               exists?: nil,
+               unprefixed_locale: nil
              }
 
       assert redirect(
@@ -292,6 +337,8 @@ defmodule Localize.Plug.LocalePrefixTest do
             [mode: :prefix_some],
             [supported: "fr"],
             [exists?: fn _conn, _rest, _locale -> true end],
+            [unprefixed_locale: fn _conn, _path -> "fr" end],
+            [unprefixed_locale: "fr"],
             [param: ""],
             [default: 42],
             [prefix: "x"]

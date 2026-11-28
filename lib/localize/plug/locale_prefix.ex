@@ -6,13 +6,17 @@ defmodule Localize.Plug.LocalePrefix do
 
   * Under `:prefix_others`, the default, the default locale has no prefix. `/en/about`, where English is the default, is redirected with a `301` to `/about`, and `/about` is served in the default locale, whatever locale `PutLocale` found in the session or `accept-language`.
 
-  * Under `:prefix_all`, every locale has a prefix. `/about` is redirected with a `302` to the address in the locale `PutLocale` found, `/fr/about`, or in the default locale when `:exists?` says the page does not exist in it.
+  * Under `:prefix_all`, every locale has a prefix. `/about` is redirected with a `302` to the address in the locale `PutLocale` found, `/fr/about`, or in the default locale when `:exists?` says the page does not exist in it. An address is served where it stands when `:unprefixed_locale` says a page with no prefix is stored there, or when `:exists?` says the page exists in neither locale.
 
   * A prefixed address is served in the locale its prefix names.
 
   A redirect keeps the query string, and is made only for a `GET` or `HEAD` request, since a browser follows a redirect of any other method with a `GET`; other requests are served in the locale `PutLocale` set. A `302` depends on the visitor, and carries the `vary` header `PutLocale` added for the sources it read. Under `:prefix_others` the address alone decides, so `PutLocale`'s `:from` needs only `:path_prefix` or `:path`: a source after it adds a `vary` the response does not need.
 
   When the plug serves a locale other than the one `PutLocale` set, it sets that locale as `PutLocale` would, for Localize, Gettext and the `content-language` header.
+
+  ### Which routes it acts on
+
+  The plug acts on every route whose scope pipes through it. Routes with no locale prefix, such as an admin or an API, belong in a scope without it, or under `:prefix_all` `/admin` is redirected to `/fr/admin`. Give it a pipeline of its own, after the one with `Localize.Plug.PutLocale`, and pipe it only where the localized routes are, as the example below does.
 
   ### Unsupported locale parameters
 
@@ -23,7 +27,23 @@ defmodule Localize.Plug.LocalePrefix do
       pipeline :browser do
         plug :fetch_session
         plug Localize.Plug.PutLocale, from: [:path_prefix, :session, :accept_language]
+      end
+
+      pipeline :locale_prefix do
         plug Localize.Plug.LocalePrefix, mode: :prefix_all
+      end
+
+      scope "/admin", MyAppWeb.Admin do
+        pipe_through :browser
+        live "/", DashboardLive
+      end
+
+      scope "/", MyAppWeb do
+        pipe_through [:browser, :locale_prefix]
+
+        locale_prefix do
+          live "/about", AboutLive
+        end
       end
 
   A site among many takes its settings from the request:
@@ -49,7 +69,8 @@ defmodule Localize.Plug.LocalePrefix do
 
   @private_key :localize_locale_prefix
   @modes [:prefix_others, :prefix_all]
-  @options [:mode, :default, :supported, :exists?, :param]
+  @options [:mode, :default, :supported, :exists?, :unprefixed_locale, :param]
+  @function_options [:mode, :default, :supported, :exists?, :unprefixed_locale]
   @redirect_methods ["GET", "HEAD"]
 
   defmodule NotFoundError do
@@ -84,7 +105,9 @@ defmodule Localize.Plug.LocalePrefix do
 
   * `:supported` is the list of supported locales, or a function that returns it, called as for `:mode`. The default is the list `Localize.Plug.PutLocale` matched the request against.
 
-  * `:exists?` is a `{Module, function}` or `{Module, function, args}` tuple whose function is called with the request as a `t:Localize.Routes.Request.t/0`, the path without its prefix and the locale as a `t:Localize.LanguageTag.t/0`, followed by `args`, and returns whether the page exists in that locale. It is consulted only for a `302` under `:prefix_all`. The default is none: every page exists in every locale.
+  * `:exists?` is a `{Module, function}` or `{Module, function, args}` tuple whose function is called with the request as a `t:Localize.Routes.Request.t/0`, the path without its prefix and the locale as a `t:Localize.LanguageTag.t/0`, followed by `args`, and returns whether the page exists in that locale. It is asked under `:prefix_all`, for an address with no prefix, of the locale `Localize.Plug.PutLocale` found and then the default locale. When it says the page exists in neither, the address is served where it stands, in the locale `PutLocale` found, for the application to answer with its not-found page. The default is none: every page exists in every locale.
+
+  * `:unprefixed_locale` is a `{Module, function}` or `{Module, function, args}` tuple whose function is called with the request as a `t:Localize.Routes.Request.t/0` and the path, followed by `args`, and returns the locale of a page stored at that path with no prefix, or `nil` when there is none. Under `:prefix_all`, an address with no prefix where a page is stored is served where it stands, in the page's locale, rather than redirected. The default is none.
 
   * `:param` is the name of the path parameter holding the locale. The default is `Localize.Plug.PutLocale`'s `:param`, `"locale"`.
 
@@ -169,7 +192,7 @@ defmodule Localize.Plug.LocalePrefix do
 
   ### Returns
 
-  * A map with `:mode`, `:default`, `:supported`, `:param` and `:exists?`, as the plug resolved them for the request, or
+  * A map with `:mode`, `:default`, `:supported`, `:param`, `:exists?` and `:unprefixed_locale`, as the plug resolved them for the request, or
 
   * `nil` when the plug has not run on `conn`.
 
@@ -192,7 +215,7 @@ defmodule Localize.Plug.LocalePrefix do
     case resolve(conn, options, settings) do
       {:ok, resolved} ->
         conn
-        |> put_private(@private_key, Map.delete(resolved, :exists_test))
+        |> put_private(@private_key, Map.drop(resolved, [:exists_test, :unprefixed_test]))
         |> route(resolved)
 
       {:error, exception} ->
@@ -206,6 +229,7 @@ defmodule Localize.Plug.LocalePrefix do
     with {:ok, mode} <- mode(resolve_option(request, Keyword.get(options, :mode, :prefix_others))),
          {:ok, supported} <- supported(request, options, settings) do
       exists = Keyword.get(options, :exists?)
+      unprefixed = Keyword.get(options, :unprefixed_locale)
 
       {:ok,
        %{
@@ -214,7 +238,9 @@ defmodule Localize.Plug.LocalePrefix do
          supported: supported,
          param: Keyword.get(options, :param) || Keyword.get(settings, :param, "locale"),
          exists?: exists,
-         exists_test: exists_test(request, exists)
+         exists_test: exists_test(request, exists),
+         unprefixed_locale: unprefixed,
+         unprefixed_test: unprefixed_test(request, unprefixed)
        }}
     end
   end
@@ -228,7 +254,8 @@ defmodule Localize.Plug.LocalePrefix do
         mode: resolved.mode,
         default: resolved.default,
         supported: resolved.supported,
-        exists?: resolved.exists_test
+        exists?: resolved.exists_test,
+        unprefixed_locale: resolved.unprefixed_test
       )
 
     apply_target(conn, target, path, resolved)
@@ -378,6 +405,22 @@ defmodule Localize.Plug.LocalePrefix do
     fn rest, locale -> apply(module, function, [request, rest, locale | args]) end
   end
 
+  @doc false
+  # The `:unprefixed_locale` option as the one-argument function
+  # `Localize.Routes.Prefix` takes, calling the application's function with
+  # the request.
+  def unprefixed_test(_request, nil) do
+    nil
+  end
+
+  def unprefixed_test(%Request{} = request, {module, function}) do
+    fn path -> apply(module, function, [request, path]) end
+  end
+
+  def unprefixed_test(%Request{} = request, {module, function, args}) do
+    fn path -> apply(module, function, [request, path | args]) end
+  end
+
   defp warn(conn, exception) do
     Logger.warning(
       "Localize.Plug.LocalePrefix: #{Exception.message(exception)}. " <>
@@ -403,7 +446,7 @@ defmodule Localize.Plug.LocalePrefix do
     :ok
   end
 
-  defp validate_option!({:exists?, nil}) do
+  defp validate_option!({option, nil}) when option in [:exists?, :unprefixed_locale] do
     :ok
   end
 
@@ -412,13 +455,13 @@ defmodule Localize.Plug.LocalePrefix do
   end
 
   defp validate_option!({option, {module, function}})
-       when option in [:mode, :default, :supported, :exists?] and is_atom(module) and
+       when option in @function_options and is_atom(module) and
               is_atom(function) do
     :ok
   end
 
   defp validate_option!({option, {module, function, args}})
-       when option in [:mode, :default, :supported, :exists?] and is_atom(module) and
+       when option in @function_options and is_atom(module) and
               is_atom(function) and is_list(args) do
     :ok
   end

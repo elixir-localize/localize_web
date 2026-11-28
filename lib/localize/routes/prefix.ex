@@ -48,6 +48,14 @@ defmodule Localize.Routes.Prefix do
           | {module(), atom(), list()}
 
   @typedoc """
+  The locale of a page stored at a path with no prefix: a function of one argument, the path, or a `{Module, function}` or `{Module, function, args}` tuple whose function takes it before `args`. It returns the locale, or `nil` when no page is stored there.
+  """
+  @type unprefixed_locale ::
+          (String.t() -> locale() | nil)
+          | {module(), atom()}
+          | {module(), atom(), list()}
+
+  @typedoc """
   Where `localized_path/3` finds the URL mode, the default locale and the supported locales: a `t:Plug.Conn.t/0` that `Localize.Plug.LocalePrefix` has run on, a LiveView socket the live hook has run on, or a map with `:mode`, `:default` and `:supported`, as `Localize.Plug.LocalePrefix.get_settings/1` returns it.
   """
   @type settings_source :: Plug.Conn.t() | struct() | map()
@@ -163,7 +171,9 @@ defmodule Localize.Routes.Prefix do
 
   * A path with a prefix is served in the locale it names, except that under `:prefix_others` a prefix naming the default locale is redirected with a `301` to the path without it, the default locale's one address.
 
-  * A path with no prefix is, under `:prefix_others`, served in the default locale. Under `:prefix_all` it is redirected with a `302` to its address in the visitor's locale, or in the default locale when the visitor's locale is not supported or `:exists?` says the page does not exist in it.
+  * A path with no prefix is, under `:prefix_others`, served in the default locale.
+
+  * Under `:prefix_all`, a path with no prefix is served where it stands when `:unprefixed_locale` says a page is stored there, in the page's locale. Otherwise it is redirected with a `302` to its address in the visitor's locale, or in the default locale when the visitor's locale is not supported or `:exists?` says the page does not exist in it. When `:exists?` says the page exists in neither, it is served where it stands in the visitor's locale, for the application to answer, since a redirect would only move its not-found page.
 
   A `301` depends on the address alone and may be cached. A `302` depends on the visitor, so its response must vary on what the visitor's locale was found from, which is the caller's to set.
 
@@ -179,7 +189,9 @@ defmodule Localize.Routes.Prefix do
 
   * `:mode`, `:default` and `:supported` are as `path/3` takes them.
 
-  * `:exists?` is a test of whether the page exists in the visitor's locale, called with the path without its prefix and the locale as a `t:Localize.LanguageTag.t/0`, for an application whose pages are data, such as a CMS page with no edition in every language. Anything but `true` is taken as `false`. The default is none: every page exists in every locale.
+  * `:exists?` is a test of whether the page exists in a locale, called with the path without its prefix, query string or fragment, and the locale as a `t:Localize.LanguageTag.t/0`, for an application whose pages are data, such as a CMS page with no edition in every language. It is asked of the visitor's locale and then the default locale. Anything but `true` is taken as `false`. The default is none: every page exists in every locale.
+
+  * `:unprefixed_locale` returns the locale of a page stored at a path with no prefix, as `t:unprefixed_locale/0` describes, for an application that keeps pages that have no locale prefix under `:prefix_all`. It is called with the path without its query string or fragment, and a locale it returns is matched against the supported locales as `path/3` matches a locale; `nil`, or a locale that matches none, means no page is stored there. The default is none.
 
   ### Returns
 
@@ -202,6 +214,16 @@ defmodule Localize.Routes.Prefix do
       {:redirect, "/fr/about", 302}
 
       iex> {:serve, locale} =
+      ...>   Localize.Routes.Prefix.target("/no-lang", "fr",
+      ...>     mode: :prefix_all,
+      ...>     default: :en,
+      ...>     supported: ["en", "fr", "ar"],
+      ...>     unprefixed_locale: fn "/no-lang" -> "ar" end
+      ...>   )
+      iex> locale.cldr_locale_id
+      :ar
+
+      iex> {:serve, locale} =
       ...>   Localize.Routes.Prefix.target("/fr/about", :en, default: :en, supported: ["en", "fr"])
       iex> locale.cldr_locale_id
       :fr
@@ -213,17 +235,20 @@ defmodule Localize.Routes.Prefix do
   def target(path, locale, options) when is_list(options) do
     with {:ok, mode} <- mode(options),
          {:ok, supported} <- supported(options),
-         {:ok, exists} <- exists_option(options),
+         {:ok, exists} <- function_option(options, :exists?, 2),
+         {:ok, unprefixed} <- function_option(options, :unprefixed_locale, 1),
          entries = entries(supported),
          {:ok, default} <-
            match_entry(Keyword.get(options, :default, Localize.default_locale()), entries),
          {:ok, {entry, rest}} <- split_entry(path, entries) do
       decide(mode, entry, %{
         rest: rest,
+        page: page_path(rest),
         locale: locale,
         default: default,
         entries: entries,
-        exists: exists
+        exists: exists,
+        unprefixed: unprefixed
       })
     end
   end
@@ -422,9 +447,10 @@ defmodule Localize.Routes.Prefix do
   end
 
   defp decide(:prefix_all, nil, context) do
-    entry = visitor_entry(context)
-    chosen = chosen_entry(entry, context)
-    {:redirect, join(chosen, nil, context.rest), 302}
+    case unprefixed_entry(context) do
+      {:ok, entry} -> {:serve, entry}
+      {:error, _none} -> redirect_or_serve(context)
+    end
   end
 
   defp decide(:prefix_all, entry, _context) do
@@ -441,63 +467,108 @@ defmodule Localize.Routes.Prefix do
     end
   end
 
-  defp chosen_entry(entry, context) do
-    if exists?(context.exists, context.rest, entry) do
-      entry
+  # The supported locale of a page stored at the path with no prefix, which
+  # is served where it stands rather than moved under a locale it does not
+  # have. A locale `:unprefixed_locale` gives that matches no supported
+  # locale, and any other value, is no such page.
+  defp unprefixed_entry(%{unprefixed: nil}) do
+    {:error, :none}
+  end
+
+  defp unprefixed_entry(context) do
+    locale = call_test(context.unprefixed, [context.page])
+
+    if is_nil(locale) or is_boolean(locale) do
+      {:error, :none}
     else
-      context.default
+      match_entry(locale, context.entries)
     end
+  end
+
+  # The address of the page in the visitor's locale, else in the default
+  # locale. When `:exists?` says the page is in neither, it is served where
+  # it stands, in the visitor's locale, for the application to answer: an
+  # address that names no locale is not a request for one, and a redirect
+  # to a page that does not exist only moves the not-found page.
+  defp redirect_or_serve(context) do
+    visitor = visitor_entry(context)
+    candidates = Enum.uniq_by([visitor, context.default], & &1.canonical_locale_id)
+
+    case Enum.find(candidates, &exists?(context.exists, context.page, &1)) do
+      nil -> {:serve, visitor}
+      entry -> {:redirect, join(entry, nil, context.rest), 302}
+    end
+  end
+
+  # The path a page test is asked about: without the query string or
+  # fragment the redirect keeps.
+  defp page_path(rest) do
+    rest
+    |> String.split(["?", "#"], parts: 2)
+    |> hd()
   end
 
   defp exists?(nil, _rest, _locale) do
     true
   end
 
-  defp exists?(test, rest, locale) when is_function(test, 2) do
-    test.(rest, locale) == true
+  defp exists?(test, rest, locale) do
+    call_test(test, [rest, locale]) == true
   end
 
-  defp exists?({module, function}, rest, locale) do
-    apply(module, function, [rest, locale]) == true
+  defp call_test(test, arguments) when is_function(test) do
+    apply(test, arguments)
   end
 
-  defp exists?({module, function, args}, rest, locale) do
-    apply(module, function, [rest, locale | args]) == true
+  defp call_test({module, function}, arguments) do
+    apply(module, function, arguments)
   end
 
-  defp exists_option(options) do
-    exists = Keyword.get(options, :exists?)
+  defp call_test({module, function, args}, arguments) do
+    apply(module, function, arguments ++ args)
+  end
 
-    if valid_exists?(exists) do
-      {:ok, exists}
+  defp function_option(options, option, arity) do
+    value = Keyword.get(options, option)
+
+    if valid_function?(value, arity) do
+      {:ok, value}
     else
       {:error,
        Localize.InvalidValueError.exception(
-         value: exists,
+         value: value,
          expected:
-           "a function of two arguments, or a {Module, function} or {Module, function, args} tuple, for the :exists? option"
+           "a function of #{arguments(arity)}, or a {Module, function} or {Module, function, args} tuple, for the #{inspect(option)} option"
        )}
     end
   end
 
-  defp valid_exists?(nil) do
+  defp arguments(1) do
+    "one argument"
+  end
+
+  defp arguments(2) do
+    "two arguments"
+  end
+
+  defp valid_function?(nil, _arity) do
     true
   end
 
-  defp valid_exists?(test) when is_function(test, 2) do
+  defp valid_function?(test, arity) when is_function(test, arity) do
     true
   end
 
-  defp valid_exists?({module, function}) when is_atom(module) and is_atom(function) do
+  defp valid_function?({module, function}, _arity) when is_atom(module) and is_atom(function) do
     true
   end
 
-  defp valid_exists?({module, function, args})
+  defp valid_function?({module, function, args}, _arity)
        when is_atom(module) and is_atom(function) and is_list(args) do
     true
   end
 
-  defp valid_exists?(_exists) do
+  defp valid_function?(_value, _arity) do
     false
   end
 

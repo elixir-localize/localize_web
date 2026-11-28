@@ -9,7 +9,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
     * Under `:prefix_others`, an address with no prefix sets the default locale, and the default locale's prefix is redirected to the address without it.
 
-    * Under `:prefix_all`, an address with no prefix is redirected to the address in the current locale, or in the default locale when `:exists?` says the page does not exist in it.
+    * Under `:prefix_all`, an address with no prefix is redirected to the address in the current locale, or in the default locale when `:exists?` says the page does not exist in it. It is served where it stands when `:unprefixed_locale` says a page with no prefix is stored there, or when `:exists?` says the page exists in neither locale.
 
     * A locale parameter that names no supported locale raises `Localize.Plug.LocalePrefix.NotFoundError`. On a connected LiveView that ends the process, the browser loads the address over HTTP, and the plug answers it with a `404`.
 
@@ -17,7 +17,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
     ### Settings
 
-    The hook uses the settings `Localize.Plug.LocalePrefix` resolved for the request that rendered the page: its URL mode, default locale, supported locales, locale parameter and `:exists?` test. `session/1`, given as the `:session` of the live session, signs them into the page with the locale `Localize.Plug.PutLocale` set, without writing the session cookie, so a site whose settings are functions of the request resolves them once and every navigation in the live session uses them. An `:exists?` function is called with a `t:Localize.Routes.Request.t/0` built from the navigation's URI, the session and the socket's assigns.
+    The hook uses the settings `Localize.Plug.LocalePrefix` resolved for the request that rendered the page: its URL mode, default locale, supported locales, locale parameter, and `:exists?` and `:unprefixed_locale` functions. `session/1`, given as the `:session` of the live session, signs them into the page with the locale `Localize.Plug.PutLocale` set, without writing the session cookie, so a site whose settings are functions of the request resolves them once and every navigation in the live session uses them. An `:exists?` or `:unprefixed_locale` function is called with a `t:Localize.Routes.Request.t/0` built from the navigation's URI, the session and the socket's assigns.
 
     The hook also puts the settings on the socket, where `Localize.Routes.Prefix.localized_path/3` reads them: `localized_path(@socket, ~p"/about")`.
 
@@ -183,7 +183,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
           socket =
             socket
-            |> put_private(@private_key, Map.delete(settings, :exists?))
+            |> put_private(@private_key, Map.drop(settings, [:exists?, :unprefixed_locale]))
             |> attach_hook(@private_key, :handle_params, fn _params, uri, socket ->
               navigate(uri, socket, context)
             end)
@@ -227,7 +227,8 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
           mode: settings.mode,
           default: settings.default,
           supported: settings.supported,
-          exists?: PrefixPlug.exists_test(request, settings.exists?)
+          exists?: PrefixPlug.exists_test(request, settings.exists?),
+          unprefixed_locale: PrefixPlug.unprefixed_test(request, settings.unprefixed_locale)
         )
 
       apply_target(target, socket, script, query, context)
@@ -328,7 +329,8 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         "default" => locale_string(settings.default),
         "supported" => supported_strings(settings.supported),
         "param" => settings.param,
-        "exists?" => Map.get(settings, :exists?)
+        "exists?" => Map.get(settings, :exists?),
+        "unprefixed_locale" => Map.get(settings, :unprefixed_locale)
       }
     end
 
@@ -339,7 +341,8 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
          default: settings["default"],
          supported: settings["supported"],
          param: settings["param"] || "locale",
-         exists?: settings["exists?"]
+         exists?: settings["exists?"],
+         unprefixed_locale: settings["unprefixed_locale"]
        }}
     end
 

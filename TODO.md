@@ -4,8 +4,6 @@ Work planned for `localize_web`. Design documents, when a task needs one, live u
 
 ## Open
 
-* [ ] **`LocalePrefix` under `:prefix_all`** — no outcome that serves an unprefixed page where it stands, a redirect to the default locale even where the page does not exist there, and no way to limit the routes it acts on (`/admin` → `/fa/admin`). Mishka gap 26.
-
 * [ ] **`:from` per request** — `PutLocale`'s `:from` is static, so a `prefix_others` site, where the address decides, still sends `vary: cookie, accept-language`; allow a `{M, f}` that gives the sources for the request. Mishka gap 27.
 
 * [ ] **Hreflang as data, tolerant of a bad entry** — `Localize.HTML.Hreflang.links/2` returns rendered HTML only and one invalid locale fails the set; add a `{hreflang, url}` list and a way to skip invalid entries. Mishka gap 29.
@@ -23,6 +21,8 @@ Work planned for `localize_web`. Design documents, when a task needs one, live u
 * [ ] **Store only a chosen locale by default** — `Localize.Plug.PutSession` stores a locale from any source unless given `:from`, so an application gets the first-visit cookie until it opts out. Parked for 2.0: the new default breaks a LiveView in a live session that has not been given `Localize.Plug.live_session_locale/1`.
 
 ## Done
+
+* [x] **`LocalePrefix` under `:prefix_all`** — `:unprefixed_locale` serves a page stored with no prefix where it stands; `:exists?` is asked of the default locale too and a page in neither is served in place; the plug goes in its own pipeline to leave `/admin` alone. Mishka gap 26. 2026-11-28, unreleased (1.7.0).
 
 * [x] **Match locales as validated tags, never as strings** — `Routes.Prefix` matches prefixes and the default by canonical tag, and `PutLocale`'s session fast path compares tags. 2026-11-28, unreleased (1.7.0).
 
