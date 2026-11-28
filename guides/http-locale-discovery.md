@@ -180,6 +180,19 @@ A shared cache that honours `vary: cookie` can reuse a response only for the vis
 plug Localize.Plug.PutLocale, from: [:route, :path, :query, :accept_language]
 ```
 
+Where the sources depend on the request, such as sites whose URL modes differ, `:from` is a function of the request that returns the list. It is called with the `conn` and the plug's options:
+
+```elixir
+plug Localize.Plug.PutLocale, from: {MyApp.Sites, :locale_sources}
+
+def locale_sources(conn, _options) do
+  case MyApp.Sites.url_mode(conn.host) do
+    :prefix_others -> [:path_prefix]
+    :prefix_all -> [:path_prefix, :session, :accept_language]
+  end
+end
+```
+
 Not every cache honours `vary`. Some store no response that has a `vary` other than `accept-encoding`, as [Akamai's edge servers](https://techdocs.akamai.com/property-mgr/docs/rm-vary-header) do by default, so `vary: accept-language` keeps a page out of such a cache as well. Others ignore `vary` until they are configured to honour it, as [Cloudflare](https://blog.cloudflare.com/vary-support/) does. A locale in the URL adds no `vary` and gives each language its own cache key, so it is the form every cache handles.
 
 An application that declares how its responses vary itself turns the plug's header off with `vary: false`. The default is `true`.

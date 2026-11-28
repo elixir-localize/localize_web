@@ -10,7 +10,7 @@ defmodule Localize.Plug.LocalePrefix do
 
   * A prefixed address is served in the locale its prefix names.
 
-  A redirect keeps the query string, and is made only for a `GET` or `HEAD` request, since a browser follows a redirect of any other method with a `GET`; other requests are served in the locale `PutLocale` set. A `302` depends on the visitor, and carries the `vary` header `PutLocale` added for the sources it read. Under `:prefix_others` the address alone decides, so `PutLocale`'s `:from` needs only `:path_prefix` or `:path`: a source after it adds a `vary` the response does not need.
+  A redirect keeps the query string, and is made only for a `GET` or `HEAD` request, since a browser follows a redirect of any other method with a `GET`; other requests are served in the locale `PutLocale` set. A `302` depends on the visitor, and carries the `vary` header `PutLocale` added for the sources it read. Under `:prefix_others` the address alone decides, so `PutLocale`'s `:from` needs only `:path_prefix` or `:path`: a source after it adds a `vary` the response does not need. A site whose URL mode is a function of the request gives `PutLocale` a `:from` function that returns the sources its mode needs.
 
   When the plug serves a locale other than the one `PutLocale` set, it sets that locale as `PutLocale` would, for Localize, Gettext and the `content-language` header.
 

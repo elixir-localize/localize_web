@@ -64,6 +64,8 @@ defmodule Localize.Plug.PutLocale do
 
     * `{Module, function}` in which case the function is called with `conn` and `options` as its two arguments.
 
+    `:from` may instead be a `{Module, function}` or `{Module, function, args}` tuple, whose function is called with the `conn` and the plug's options, followed by `args`, and returns the list for the request, for an application whose sources depend on the request: a site whose address alone decides its language reads `[:path_prefix]` and adds no `vary`, while one that redirects to the visitor's language reads the session and `accept-language` too. The options it is given hold `:supported` resolved for the request. A function that returns anything but a list of the sources above is logged, and no locale is taken from the request.
+
     > #### `:session` and `:cookie` send `vary: cookie` {: .warning}
     >
     > When the plug reads `:session` or `:cookie` the response carries `vary: cookie`, and a shared cache that honours it can reuse the response only for the visitor it was made for. The default list reads the session for every request with no locale in its URL. An application with a shared cache in front of its pages leaves `:session` and `:cookie` out of this list. Setting `vary: false` with either still in the list is no substitute: the cache then serves one visitor's language to another.
@@ -157,6 +159,7 @@ defmodule Localize.Plug.PutLocale do
   @doc false
   def call(conn, options) do
     options = Keyword.put(options, :supported, supported_locales(conn, options))
+    options = Keyword.put(options, :from, sources(conn, options))
     {found, consulted} = locale_from_params(conn, options[:from], options)
     source = source(found, consulted)
     locale = found || default(conn, options)
@@ -698,6 +701,16 @@ defmodule Localize.Plug.PutLocale do
     |> validate_from([from])
   end
 
+  defp validate_from(options, {module, function})
+       when is_atom(module) and is_atom(function) do
+    Keyword.put(options, :from, {module, function, []})
+  end
+
+  defp validate_from(options, {module, function, args})
+       when is_atom(module) and is_atom(function) and is_list(args) do
+    options
+  end
+
   defp validate_from(options, from) when is_list(from) do
     Enum.each(from, fn f ->
       if invalid_from?(f) do
@@ -708,6 +721,39 @@ defmodule Localize.Plug.PutLocale do
     end)
 
     options
+  end
+
+  defp validate_from(_options, from) do
+    raise ArgumentError,
+          "Invalid :from option #{inspect(from)} detected. :from must be a list of sources, " <>
+            "a single source, or a {Module, function} or {Module, function, args} tuple " <>
+            "that returns the list for the request"
+  end
+
+  # The sources for a request. A function is called with the `conn` and the
+  # plug's options, its `:supported` already resolved. One that returns
+  # anything but a list of sources is a defect in the application, and no
+  # source is then read: the default locale is set and no `vary` is added.
+  defp sources(conn, options) do
+    case options[:from] do
+      {module, function, args} -> call_sources(conn, options, module, function, args)
+      from -> from
+    end
+  end
+
+  defp call_sources(conn, options, module, function, args) do
+    from = apply(module, function, [conn, options | args])
+
+    if is_list(from) and not Enum.any?(from, &invalid_from?/1) do
+      from
+    else
+      Logger.warning(
+        "#{inspect(module)}.#{function} returned #{inspect(from)} for the :from option, " <>
+          "where a list of sources is expected. No locale is taken from the request."
+      )
+
+      []
+    end
   end
 
   defp invalid_from?(from) when from in @from_options, do: false

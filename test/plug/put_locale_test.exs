@@ -51,6 +51,19 @@ defmodule Localize.Plug.PutLocaleTest do
       end
     end
 
+    test "accepts a function of the request for :from" do
+      assert PutLocale.init(from: {__MODULE__, :sources})[:from] == {__MODULE__, :sources, []}
+
+      assert PutLocale.init(from: {__MODULE__, :sources, [1]})[:from] ==
+               {__MODULE__, :sources, [1]}
+    end
+
+    test "raises on a :from that is neither a list of sources nor a function" do
+      for invalid <- [{"Sites", :sources}, {__MODULE__, "sources"}, "query", 42] do
+        assert_raise ArgumentError, fn -> PutLocale.init(from: invalid) end
+      end
+    end
+
     test "raises on invalid :param option" do
       assert_raise ArgumentError, ~r/Invalid :param/, fn ->
         PutLocale.init(param: 123)
@@ -516,6 +529,79 @@ defmodule Localize.Plug.PutLocaleTest do
       options = PutLocale.init(from: [:accept_language], vary: false)
 
       assert conn |> PutLocale.call(options) |> get_resp_header("vary") == ["x-locale"]
+    end
+  end
+
+  describe "call/2 - sources from a function of the request" do
+    def site_sources(%Plug.Conn{host: "all.example"}, _options) do
+      [:path_prefix, :session, :accept_language]
+    end
+
+    def site_sources(%Plug.Conn{}, _options) do
+      [:path_prefix]
+    end
+
+    def given_sources(%Plug.Conn{}, options, sources) do
+      send(self(), {:supported, options[:supported]})
+      sources
+    end
+
+    def bad_sources(%Plug.Conn{}, _options, value) do
+      value
+    end
+
+    defp sources_call(conn, options) do
+      conn
+      |> init_test_session(%{"localize_locale" => "fr"})
+      |> put_req_header("accept-language", "de")
+      |> PutLocale.call(
+        PutLocale.init(Keyword.merge([supported: ["en", "fr", "de"], default: "en"], options))
+      )
+    end
+
+    defp sources_outcome(conn) do
+      {PutLocale.get_locale(conn).cldr_locale_id, PutLocale.get_locale_source(conn),
+       get_resp_header(conn, "vary")}
+    end
+
+    test "reads the sources the function returns for the request" do
+      options = [from: {__MODULE__, :site_sources}]
+
+      assert sources_outcome(sources_call(conn(:get, "/about"), options)) == {:en, :default, []}
+
+      assert sources_outcome(sources_call(conn(:get, "/de/about"), options)) ==
+               {:de, :path_prefix, []}
+
+      assert sources_outcome(sources_call(conn(:get, "http://all.example/about"), options)) ==
+               {:fr, :session, ["cookie"]}
+    end
+
+    test "gives the function the supported locales resolved for the request, and its args" do
+      conn =
+        sources_call(conn(:get, "/?locale=de"), from: {__MODULE__, :given_sources, [[:query]]})
+
+      assert sources_outcome(conn) == {:de, :query, []}
+      assert_received {:supported, ["en", "fr", "de"]}
+    end
+
+    test "keeps the resolved sources in the settings a later plug reads" do
+      conn = sources_call(conn(:get, "/about"), from: {__MODULE__, :site_sources})
+      assert PutLocale.__settings__(conn)[:from] == [:path_prefix]
+    end
+
+    test "logs a function that returns no list of sources, and takes no locale from the request" do
+      for value <- [nil, :query, [:query, :nowhere], %{}, "query"] do
+        log =
+          ExUnit.CaptureLog.capture_log(fn ->
+            conn =
+              sources_call(conn(:get, "/?locale=de"), from: {__MODULE__, :bad_sources, [value]})
+
+            send(self(), {:outcome, sources_outcome(conn)})
+          end)
+
+        assert_received {:outcome, {:en, :default, []}}
+        assert log =~ "for the :from option", inspect(value)
+      end
     end
   end
 

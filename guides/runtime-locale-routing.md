@@ -141,7 +141,7 @@ pipeline :browser do
   plug :accepts, ["html"]
   plug :fetch_session
   plug Localize.Plug.PutLocale,
-    from: [:path_prefix, :session, :accept_language],
+    from: {MyApp.Sites, :locale_sources},
     supported: {MyApp.Sites, :locales}
 end
 
@@ -189,9 +189,19 @@ defmodule MyApp.Sites do
     site(host).default_locale
   end
 
-  # PutLocale's own :supported function takes the conn and its options.
+  # PutLocale's own :supported and :from functions take the conn and its options.
   def locales(%Plug.Conn{host: host}, _options) do
     site(host).locales
+  end
+
+  # Under :prefix_others the address alone decides, so the response varies
+  # on nothing. Under :prefix_all an address with no prefix is redirected
+  # to the visitor's language, found in the session or accept-language.
+  def locale_sources(%Plug.Conn{host: host}, _options) do
+    case site(host).url_mode do
+      :prefix_others -> [:path_prefix]
+      :prefix_all -> [:path_prefix, :session, :accept_language]
+    end
   end
 
   defp site(host) do
