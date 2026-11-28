@@ -4,8 +4,6 @@ Work planned for `localize_web`. Design documents, when a task needs one, live u
 
 ## Open
 
-* [ ] **Hreflang as data, tolerant of a bad entry** — `Localize.HTML.Hreflang.links/2` returns rendered HTML only and one invalid locale fails the set; add a `{hreflang, url}` list and a way to skip invalid entries. Mishka gap 29.
-
 * [ ] **Switcher order, extra fields and locale data** — `LanguageSwitcher.links/2` cannot keep the caller's order or carry per-entry fields (an edition's title), and names fall back to the default language when a locale's data is not loaded. Mishka gap 30.
 
 * [ ] **Warn when two Gettext locales collapse into one locale id** — `de` and `de_CH` both resolve to `de-CH` when only `de-CH` is supported, so they share one route tag and the routes and helpers can translate with different Gettext locales. `Localize.Routes.locales_from_gettext/1` should warn at compile time when a backend's locales collapse. Raised in #27.
@@ -19,6 +17,8 @@ Work planned for `localize_web`. Design documents, when a task needs one, live u
 * [ ] **Store only a chosen locale by default** — `Localize.Plug.PutSession` stores a locale from any source unless given `:from`, so an application gets the first-visit cookie until it opts out. Parked for 2.0: the new default breaks a LiveView in a live session that has not been given `Localize.Plug.live_session_locale/1`.
 
 ## Done
+
+* [x] **Hreflang as data, tolerant of a bad entry** — `Hreflang.alternates/2` returns `{hreflang, url}` pairs; it and `links/2` take `invalid: :skip`, which logs and drops a bad entry; garbage input returns an error. Mishka gap 29. 2026-11-28, unreleased (1.7.0).
 
 * [x] **`:from` per request** — `PutLocale` takes a `{M, f}` or `{M, f, args}` `:from` that returns the sources for the request, so a `:prefix_others` site sends no `vary`. Mishka gap 27. 2026-11-28, unreleased (1.7.0).
 

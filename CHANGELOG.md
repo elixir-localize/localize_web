@@ -12,6 +12,8 @@ All notable changes to this project will be documented in this file. This projec
 
 * `Localize.Plug.PutLocale` takes a `{Module, function}` or `{Module, function, args}` `:from`, called with the `conn` and options, which returns the sources for the request, so a `:prefix_others` site reads `[:path_prefix]` and sends no `vary`.
 
+* `Localize.HTML.Hreflang.alternates/2` returns the validated `hreflang` set as `{hreflang, url}` pairs, and it and `links/2` take `invalid: :skip`, which logs and leaves out an entry that is not valid instead of failing the set.
+
 ### Changed
 
 * `Localize.Routes.Prefix`, and so the `:path_prefix` source and the locale prefix plug and hook, match a prefix as a validated language tag rather than a lower-cased string: an alias such as `/fra` names `fr`, and a `:supported` entry that names no locale is skipped.
@@ -19,6 +21,8 @@ All notable changes to this project will be documented in this file. This projec
 * Under `:prefix_all`, `:exists?` is asked of the default locale too, and a page in neither it nor the visitor's locale is served where it stands rather than redirected to a missing page. The guide shows the plug in its own pipeline, so `/admin` is not sent to `/fr/admin`.
 
 ### Fixed
+
+* `Localize.HTML.Hreflang.links/2` returns an error for a value that is not a map, options that are not a keyword list, and a locale or URL that is not a string, where it raised.
 
 * `Localize.Plug.PutLocale` raises an `ArgumentError` for a `:from` that is neither a list of sources nor a function, where it raised a `FunctionClauseError`.
 

@@ -137,4 +137,139 @@ defmodule Localize.HTML.HreflangTest do
                Hreflang.links(%{"de" => "https://example.com/de/", "es-SP" => "https://x.test/"})
     end
   end
+
+  describe "alternates/2" do
+    test "returns the validated set as {hreflang, url} pairs, sorted, x-default last" do
+      assert Hreflang.alternates(%{
+               "x-default" => "https://example.com/",
+               "fr" => "https://example.com/fr/",
+               :de => "https://example.com/de/",
+               "zh_hant" => "https://example.com/tw/",
+               "en-us" => "https://example.com/"
+             }) ==
+               {:ok,
+                [
+                  {"de", "https://example.com/de/"},
+                  {"en-US", "https://example.com/"},
+                  {"fr", "https://example.com/fr/"},
+                  {"zh-Hant", "https://example.com/tw/"},
+                  {"x-default", "https://example.com/"}
+                ]}
+    end
+
+    test "takes a validated tag, the x-default atom and a URI struct" do
+      {:ok, german} = Localize.validate_locale("de")
+
+      assert Hreflang.alternates(%{
+               german => URI.parse("https://example.com/de/"),
+               :"x-default" => "https://example.com/"
+             }) ==
+               {:ok, [{"de", "https://example.com/de/"}, {"x-default", "https://example.com/"}]}
+    end
+
+    test "keeps what was supplied with canonicalize: false" do
+      assert Hreflang.alternates(%{"en-us" => "https://example.com/"}, canonicalize: false) ==
+               {:ok, [{"en-us", "https://example.com/"}]}
+    end
+
+    test "is what links/2 renders" do
+      alternates = %{"fr" => "https://example.com/fr/", "x-default" => "https://example.com/"}
+      {:ok, pairs} = Hreflang.alternates(alternates)
+      html = render(alternates)
+
+      for {hreflang, url} <- pairs do
+        assert html =~ ~s|href="#{url}" hreflang="#{hreflang}"|
+      end
+    end
+
+    test "returns no pairs for nil or an empty map" do
+      assert Hreflang.alternates(nil) == {:ok, []}
+      assert Hreflang.alternates(%{}) == {:ok, []}
+    end
+  end
+
+  describe "invalid: :skip" do
+    @mixed %{
+      "en" => "https://example.com/",
+      "es-SP" => "https://example.com/es/",
+      "de" => "/de/",
+      "fr" => "https://example.com/fr/"
+    }
+
+    test "leaves out and logs each entry that is not valid" do
+      log =
+        ExUnit.CaptureLog.capture_log(fn ->
+          send(self(), {:result, Hreflang.alternates(@mixed, invalid: :skip)})
+        end)
+
+      assert_received {:result,
+                       {:ok, [{"en", "https://example.com/"}, {"fr", "https://example.com/fr/"}]}}
+
+      assert log =~ "es-SP"
+      assert log =~ "/de/"
+    end
+
+    test "renders the valid entries with links/2" do
+      ExUnit.CaptureLog.capture_log(fn ->
+        send(self(), {:html, render(@mixed, invalid: :skip)})
+      end)
+
+      assert_received {:html, html}
+      assert html =~ ~s|hreflang="en"|
+      assert html =~ ~s|hreflang="fr"|
+      refute html =~ "es-SP"
+      refute html =~ "/de/"
+    end
+
+    test "fails the set on the first bad entry by default and with invalid: :error" do
+      assert {:error, %{__exception__: true}} = Hreflang.alternates(@mixed)
+      assert {:error, %{__exception__: true}} = Hreflang.alternates(@mixed, invalid: :error)
+    end
+  end
+
+  describe "input it cannot use" do
+    test "returns an error, never raises, for a value or option it cannot use" do
+      for {alternates, options} <- [
+            {"https://example.com/", []},
+            {[{"en", "https://example.com/"}], []},
+            {42, []},
+            {%{"en" => "https://example.com/"}, invalid: :ignore},
+            {%{"en" => "https://example.com/"}, :skip},
+            {%{"en" => "https://example.com/"}, %{invalid: :skip}},
+            {nil, invalid: :ignore}
+          ] do
+        assert {:error, %{__exception__: true}} = Hreflang.alternates(alternates, options),
+               inspect({alternates, options})
+
+        assert {:error, %{__exception__: true}} = Hreflang.links(alternates, options),
+               inspect({alternates, options})
+      end
+    end
+
+    test "takes a locale or url that is not a string as an invalid entry" do
+      for entry <- [
+            {%{}, "https://example.com/"},
+            {nil, "https://example.com/"},
+            {:"", "https://example.com/"},
+            {"", "https://example.com/"},
+            {42, "https://example.com/"},
+            {"en", nil},
+            {"en", 42},
+            {"en", %{}},
+            {"en", ~c"https://example.com/"},
+            {"en", String.duplicate("a", 10_000)}
+          ] do
+        alternates = Map.new([entry])
+
+        assert {:error, %{__exception__: true}} = Hreflang.alternates(alternates),
+               inspect(entry)
+
+        ExUnit.CaptureLog.capture_log(fn ->
+          send(self(), {:skipped, Hreflang.alternates(alternates, invalid: :skip)})
+        end)
+
+        assert_received {:skipped, {:ok, []}}
+      end
+    end
+  end
 end

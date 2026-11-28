@@ -301,6 +301,22 @@ Render the switcher with `navigate`, so a LiveView remounts in the chosen langua
 
 `hreflang` annotations need absolute URLs; prefix each path with the site's origin before passing the map to `Localize.HTML.Hreflang.links/2`. Under `:prefix_all`, the unprefixed address, which redirects each visitor to their language, is the natural `x-default`.
 
+An application that builds its own head tags or sitemap takes the same validated set as data from `Localize.HTML.Hreflang.alternates/2`. A list of languages kept as data may hold one that no longer validates; `invalid: :skip` logs such an entry and leaves it out, where by default it fails the set:
+
+```elixir
+iex> Localize.HTML.Hreflang.alternates(%{
+...>   "en" => "https://example.com/about",
+...>   "fr" => "https://example.com/fr/about",
+...>   "x-default" => "https://example.com/about"
+...> })
+{:ok,
+ [
+   {"en", "https://example.com/about"},
+   {"fr", "https://example.com/fr/about"},
+   {"x-default", "https://example.com/about"}
+ ]}
+```
+
 ## Caching
 
 A `301` depends on the address alone, and a browser or shared cache may keep it. A `302` depends on the visitor, and carries the `vary` header `Localize.Plug.PutLocale` adds for each source it read: `cookie` for the session and `accept-language` for the header. See [the `vary` response header](http-locale-discovery.md#the-vary-response-header).
