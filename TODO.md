@@ -4,9 +4,13 @@ Work planned for `localize_web`. Design documents, when a task needs one, live u
 
 ## Open
 
+* [ ] **Build structs with their constructors, not literals** — rule 15: `%NoSessionLocaleError{}` in `Localize.Plug` (two sites), `%Request{...}` in `Live.LocalePrefix`, `%__MODULE__{...}` in `Request.from_conn/1`, `%Plug.Conn{}` and `%Phoenix.LiveView.Socket{}` in four doctests, and about 28 test sites (mostly `%Plug.Conn{}` passed to helpers). No `LanguageTag` is fabricated or updated outside localize. Found 2026-11-29 with localize's `Localize.Credo.StructLiteral`.
+
 * [ ] **Warn when two Gettext locales collapse into one locale id** — `de` and `de_CH` both resolve to `de-CH` when only `de-CH` is supported, so they share one route tag and the routes and helpers can translate with different Gettext locales. `Localize.Routes.locales_from_gettext/1` should warn at compile time when a backend's locales collapse. Raised in #27.
 
 ## Blocked
+
+* [ ] **Rename `cldr_locale_id` for localize 1.12** — localize `main` (`112f44d4`) renames the tag field to `matched_locale_id` (the configured locale serving data) and adds `resolved_locale_id` (the locale itself); `LanguageTag.new/1` leaves `matched_locale_id` nil. Each of 43 uses in `lib` (10 files), 96 in `test` and 3 in guides is renamed by reading the site; `test/support/router.ex` reads it from `new!/1` and no longer compiles. Blocked on `localize ~> 1.12`.
 
 * [ ] **Name a switcher's language in itself when it is not a supported locale** — `LanguageSwitcher` names `fa` "Persian" where `fa` is not in Localize's `:supported_locales`. Fixed in localize `main` (`88e46738`, no switcher change needed: `fa` loaded is named "فارسی"); blocked on `localize ~> 1.12`, then bump the requirement, test it, and document loading each listed language once with `Localize.Locale.load_and_store/1`. Mishka gap 30.
 
