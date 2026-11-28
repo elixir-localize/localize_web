@@ -2,7 +2,7 @@ defmodule Localize.HTML.LanguageSwitcher do
   @moduledoc """
   A language switcher: links to the same page in each of its languages.
 
-  `links/2` takes the map of locale to URL that `Localize.HTML.Hreflang.links/2` takes and returns one entry for each language, with its name written in that language and cased for a menu, "Français" or "العربية", its `lang` and `dir`, and whether it is the page's current language. An application with markup of its own renders the entries; `language_switcher/1` renders them as a `<nav>` of links.
+  `links/2` takes the map of locale to URL that `Localize.HTML.Hreflang.links/2` takes, or a list in the order the languages are to be shown, and returns one entry for each language, with its name written in that language and cased for a menu, "Français" or "العربية", its `lang` and `dir`, and whether it is the page's current language. An application with markup of its own renders the entries; `language_switcher/1` renders them as a `<nav>` of links.
 
   Each name is written in its own language, so a reader finds their language whatever language the page is in, and each link carries that language's `lang` and `dir`, so a screen reader reads it in the right voice and Arabic or Persian runs right to left. The names come from the locale's own data, so each locale should be one Localize is configured for; a locale whose data is not installed is named in the default locale's language.
 
@@ -31,7 +31,8 @@ defmodule Localize.HTML.LanguageSwitcher do
           name: String.t(),
           lang: String.t(),
           dir: String.t(),
-          current?: boolean()
+          current?: boolean(),
+          data: map()
         }
 
   @doc """
@@ -39,7 +40,7 @@ defmodule Localize.HTML.LanguageSwitcher do
 
   ### Arguments
 
-  * `urls` is a map of locale to the page's URL in that locale. A locale is any term `Localize.validate_locale/1` accepts. The key `"x-default"`, which `Localize.HTML.Hreflang.links/2` takes for the fallback page, names no language and is left out.
+  * `urls` is the page's URL in each of its languages, as a map of locale to URL, or as a list whose order the entries keep. An element of the list is a `{locale, url}` pair, or a map with `:locale` and `:url` keys whose other keys, such as the page's title in that language, are returned in the entry's `:data`. A locale is any term `Localize.validate_locale/1` accepts. The locale `"x-default"`, which `Localize.HTML.Hreflang.links/2` takes for the fallback page, names no language and is left out.
 
   * `options` is a keyword list of options.
 
@@ -49,9 +50,9 @@ defmodule Localize.HTML.LanguageSwitcher do
 
   ### Returns
 
-  * `{:ok, entries}`, sorted by name in the collation of the current locale, each a map with `:locale` (the canonical BCP 47 tag), `:url`, `:name` (the language's name in itself, cased for a menu), `:lang`, `:dir` (`"ltr"` or `"rtl"`) and `:current?`, or
+  * `{:ok, entries}`, in the order of a list, or sorted by name in the collation of the current locale for a map, each a map with `:locale` (the canonical BCP 47 tag), `:url`, `:name` (the language's name in itself, cased for a menu), `:lang`, `:dir` (`"ltr"` or `"rtl"`), `:current?` and `:data` (the other keys of a map element, else an empty map), or
 
-  * `{:error, exception}` when `urls` is not a map, a locale in it is not valid, a URL is not a string, or `:current` is not a valid locale.
+  * `{:error, exception}` when `urls` is not a map or a list, an element of a list is not a pair or a map with `:locale` and `:url`, a locale in it is not valid, a URL is not a string, or `:current` is not a valid locale.
 
   ### Examples
 
@@ -59,21 +60,41 @@ defmodule Localize.HTML.LanguageSwitcher do
       iex> {arabic.lang, arabic.dir, arabic.current?}
       {"ar", "rtl", false}
 
+      iex> {:ok, entries} =
+      ...>   Localize.HTML.LanguageSwitcher.links(
+      ...>     [
+      ...>       %{locale: "fr", url: "/fr/a-propos", title: "À propos"},
+      ...>       %{locale: "en", url: "/about", title: "About"}
+      ...>     ],
+      ...>     current: :en
+      ...>   )
+      iex> Enum.map(entries, &{&1.name, &1.data.title, &1.current?})
+      [{"Français", "À propos", false}, {"English", "About", true}]
+
   """
-  @spec links(map(), Keyword.t()) :: {:ok, [entry()]} | {:error, Exception.t()}
+  @spec links(map() | list(), Keyword.t()) :: {:ok, [entry()]} | {:error, Exception.t()}
   def links(urls, options \\ [])
 
   def links(urls, options) when is_map(urls) and is_list(options) do
-    with {:ok, current} <-
-           Localize.validate_locale(Keyword.get(options, :current, Localize.get_locale())),
-         {:ok, entries} <- entries(urls) do
-      {:ok, entries |> mark_current(current) |> Options.collate(& &1.name, current)}
+    with {:ok, current} <- current_locale(options),
+         {:ok, tagged} <- entries(urls) do
+      {:ok, tagged |> mark_current(current) |> Options.collate(& &1.name, current)}
+    end
+  end
+
+  def links(urls, options) when is_list(urls) and is_list(options) do
+    with {:ok, current} <- current_locale(options),
+         {:ok, tagged} <- entries(urls) do
+      {:ok, mark_current(tagged, current)}
     end
   end
 
   def links(urls, options) when is_list(options) do
     {:error,
-     Localize.InvalidValueError.exception(value: urls, expected: "a map of locale to URL")}
+     Localize.InvalidValueError.exception(
+       value: urls,
+       expected: "a map of locale to URL, or a list of {locale, url} pairs or maps"
+     )}
   end
 
   def links(_urls, options) do
@@ -81,28 +102,87 @@ defmodule Localize.HTML.LanguageSwitcher do
      Localize.InvalidValueError.exception(value: options, expected: "a keyword list of options")}
   end
 
-  defp entries(urls) do
-    urls
-    |> Enum.reject(fn {locale, _url} -> to_string_or_nil(locale) == @x_default end)
-    |> Enum.reduce_while({:ok, []}, &add_entry/2)
+  defp current_locale(options) do
+    options
+    |> Keyword.get(:current, Localize.get_locale())
+    |> Localize.validate_locale()
   end
 
-  defp add_entry({locale, url}, {:ok, entries}) do
-    case entry(locale, url) do
+  # Each language's entry with its validated tag, in the order given; the
+  # tag is kept to find the current entry, and dropped from what is
+  # returned.
+  defp entries(urls) do
+    with {:ok, elements} <- elements(urls) do
+      elements
+      |> Enum.reject(fn {locale, _url, _data} -> x_default?(locale) end)
+      |> Enum.reduce_while({:ok, []}, &add_entry/2)
+      |> reversed()
+    end
+  end
+
+  defp elements(urls) when is_map(urls) do
+    {:ok, Enum.map(urls, fn {locale, url} -> {locale, url, %{}} end)}
+  end
+
+  defp elements(urls) do
+    Enum.reduce_while(urls, {:ok, []}, fn element, {:ok, elements} ->
+      case element(element) do
+        {:ok, element} -> {:cont, {:ok, [element | elements]}}
+        {:error, _exception} = error -> {:halt, error}
+      end
+    end)
+    |> reversed()
+  end
+
+  defp element({locale, url}) do
+    {:ok, {locale, url, %{}}}
+  end
+
+  defp element(%{locale: locale, url: url} = element) when not is_struct(element) do
+    {:ok, {locale, url, Map.drop(element, [:locale, :url])}}
+  end
+
+  defp element(element) do
+    {:error,
+     Localize.InvalidValueError.exception(
+       value: element,
+       expected: "a {locale, url} pair or a map with :locale and :url"
+     )}
+  end
+
+  defp reversed({:ok, list}) do
+    {:ok, Enum.reverse(list)}
+  end
+
+  defp reversed({:error, _exception} = error) do
+    error
+  end
+
+  defp add_entry({locale, url, data}, {:ok, entries}) do
+    case entry(locale, url, data) do
       {:ok, entry} -> {:cont, {:ok, [entry | entries]}}
       {:error, _exception} = error -> {:halt, error}
     end
   end
 
-  defp entry(_locale, url) when not is_binary(url) do
+  defp entry(_locale, url, _data) when not is_binary(url) do
     {:error, Localize.InvalidValueError.exception(value: url, expected: "a URL string")}
   end
 
-  defp entry(locale, url) do
+  defp entry(locale, url, data) do
     with {:ok, tag} <- Localize.validate_locale(locale),
          {:ok, [lang: lang, dir: dir]} <- Document.attributes(tag) do
       {:ok,
-       %{locale: lang, url: url, name: own_name(tag, lang), lang: lang, dir: dir, current?: false}}
+       {tag,
+        %{
+          locale: lang,
+          url: url,
+          name: own_name(tag, lang),
+          lang: lang,
+          dir: dir,
+          current?: false,
+          data: data
+        }}}
     end
   end
 
@@ -119,25 +199,28 @@ defmodule Localize.HTML.LanguageSwitcher do
   end
 
   # The entry the current locale matches, by the test the plugs apply to a
-  # locale in a request, is the current one.
-  defp mark_current(entries, current) do
-    supported = Enum.map(entries, & &1.lang)
+  # locale in a request, is the current one: the entries' validated tags
+  # are matched, and the tag matched is compared with each entry's.
+  defp mark_current(tagged, current) do
+    tags = Enum.map(tagged, fn {tag, _entry} -> tag end)
 
-    case Localize.AcceptLanguage.supported_match(current, supported) do
+    case Localize.AcceptLanguage.supported_match(current, tags) do
       {:ok, matched} ->
-        Enum.map(entries, &%{&1 | current?: &1.lang == to_string(matched.canonical_locale_id)})
+        Enum.map(tagged, fn {tag, entry} -> %{entry | current?: same_locale?(tag, matched)} end)
 
       {:error, _no_match} ->
-        entries
+        Enum.map(tagged, fn {_tag, entry} -> entry end)
     end
   end
 
-  defp to_string_or_nil(locale) when is_binary(locale) or is_atom(locale) do
-    to_string(locale)
+  defp same_locale?(%Localize.LanguageTag{} = tag, %Localize.LanguageTag{} = other) do
+    tag.canonical_locale_id == other.canonical_locale_id
   end
 
-  defp to_string_or_nil(_locale) do
-    nil
+  # `"x-default"` is the hreflang sentinel for the fallback page, not a
+  # language tag, so it is recognised as the sentinel and never validated.
+  defp x_default?(locale) do
+    locale in [@x_default, :"x-default"]
   end
 
   if Code.ensure_loaded?(Phoenix.Component) do
@@ -150,7 +233,7 @@ defmodule Localize.HTML.LanguageSwitcher do
 
     ### Attributes
 
-    * `:urls` is the map of locale to URL that `links/2` takes. Required.
+    * `:urls` is the page's URL in each of its languages, a map or a list as `links/2` takes it. A list keeps its order. Required.
 
     * `:current` is the locale the page is in. The default is `Localize.get_locale/0`.
 
@@ -169,7 +252,11 @@ defmodule Localize.HTML.LanguageSwitcher do
         />
 
     """
-    attr(:urls, :map, required: true, doc: "A map of locale to the page's URL in that locale.")
+    attr(:urls, :any,
+      required: true,
+      doc: "The page's URL in each language, as a map or a list that `links/2` takes."
+    )
+
     attr(:current, :any, default: nil, doc: "The page's locale; the current locale by default.")
     attr(:navigate, :boolean, default: false, doc: "Link with `navigate` rather than `href`.")
     attr(:label, :string, default: nil, doc: "The `aria-label` of the `<nav>`.")

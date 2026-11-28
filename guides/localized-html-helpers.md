@@ -315,7 +315,7 @@ iex> Localize.HTML.Month.month_options(style: :abbreviated, locale: "de")
 
 ## Language Switcher
 
-`Localize.HTML.LanguageSwitcher.language_switcher/1` renders links to the same page in each of its languages. It takes the map of locale to URL that `Localize.HTML.Hreflang.links/2` takes, so a page that declares its alternates for search engines offers them to readers from the same data:
+`Localize.HTML.LanguageSwitcher.language_switcher/1` renders links to the same page in each of its languages. It takes the map of locale to URL that `Localize.HTML.Hreflang.links/2` takes, or a list in the order to show the languages, so a page that declares its alternates for search engines offers them to readers from the same data:
 
 ```heex
 <Localize.HTML.LanguageSwitcher.language_switcher
@@ -333,6 +333,18 @@ Each language is named in itself and cased for a menu, "Français", "العرب�
 iex> {:ok, entries} = Localize.HTML.LanguageSwitcher.links(%{"en" => "/en", "fr" => "/fr"}, current: :fr)
 iex> Enum.map(entries, &{&1.name, &1.lang, &1.current?})
 [{"English", "en", false}, {"Français", "fr", true}]
+```
+
+A map is sorted by name in the current locale's collation. A list keeps its order, for a site that lists its languages in an order of its own, and an element of it may be a map whose keys other than `:locale` and `:url`, such as the page's title in that language, come back in the entry's `:data`:
+
+```elixir
+iex> {:ok, entries} =
+...>   Localize.HTML.LanguageSwitcher.links(
+...>     [%{locale: "fr", url: "/fr", title: "Accueil"}, {"en", "/en"}],
+...>     current: :fr
+...>   )
+iex> Enum.map(entries, &{&1.name, &1.data})
+[{"Français", %{title: "Accueil"}}, {"English", %{}}]
 ```
 
 ## Customizing Display with Mapper and Collator

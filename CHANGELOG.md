@@ -14,6 +14,8 @@ All notable changes to this project will be documented in this file. This projec
 
 * `Localize.HTML.Hreflang.alternates/2` returns the validated `hreflang` set as `{hreflang, url}` pairs, and it and `links/2` take `invalid: :skip`, which logs and leaves out an entry that is not valid instead of failing the set.
 
+* `Localize.HTML.LanguageSwitcher.links/2` and `language_switcher/1` take a list, which keeps its order, of `{locale, url}` pairs or maps whose other keys come back in each entry's new `:data`.
+
 ### Changed
 
 * `Localize.Routes.Prefix`, and so the `:path_prefix` source and the locale prefix plug and hook, match a prefix as a validated language tag rather than a lower-cased string: an alias such as `/fra` names `fr`, and a `:supported` entry that names no locale is skipped.

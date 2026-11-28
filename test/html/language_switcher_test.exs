@@ -66,9 +66,55 @@ defmodule Localize.HTML.LanguageSwitcherTest do
       assert Enum.map(entries, &{&1.locale, &1.current?}) == [{"de", false}, {"fr", true}]
     end
 
+    test "keeps the order of a list" do
+      urls = [{"ja", "/ja"}, {"fr", "/fr"}, {"x-default", "/"}, {"ar", "/ar"}, {:en, "/en"}]
+
+      assert urls |> entries(current: :fr) |> Enum.map(& &1.locale) == ["ja", "fr", "ar", "en"]
+    end
+
+    test "returns the other keys of a map element in :data" do
+      urls = [
+        %{locale: "fa", url: "/fa/about", title: "درباره", id: 2},
+        {"en", "/about"},
+        %{locale: :fr, url: "/fr/a-propos"}
+      ]
+
+      assert urls |> entries(current: :en) |> Enum.map(&{&1.url, &1.data}) == [
+               {"/fa/about", %{title: "درباره", id: 2}},
+               {"/about", %{}},
+               {"/fr/a-propos", %{}}
+             ]
+
+      assert @urls |> entries(current: :en) |> Enum.map(& &1.data) |> Enum.uniq() == [%{}]
+    end
+
+    test "marks the current entry of a list by validated tag, whatever the spelling" do
+      urls = [{"ZH_hant", "/tw"}, {"fr", "/fr"}, {"zh", "/cn"}]
+
+      current = fn locale ->
+        urls
+        |> entries(current: locale)
+        |> Enum.filter(& &1.current?)
+        |> Enum.map(& &1.url)
+      end
+
+      assert current.("zh-Hant") == ["/tw"]
+      assert current.("zh-TW") == ["/tw"]
+      assert current.("fr-CA") == ["/fr"]
+      assert current.(:zh) == ["/cn"]
+      assert current.(:ja) == []
+    end
+
     test "returns an error, never raises, for urls or options it cannot use" do
       for {urls, options} <- [
-            {[en: "/en"], []},
+            {["en"], []},
+            {[{"en"}], []},
+            {[%{locale: "en"}], []},
+            {[%{"locale" => "en", "url" => "/en"}], []},
+            {[URI.parse("/en")], []},
+            {[{"en", "/en"}, {"not a locale!", "/x"}], []},
+            {[{"en", nil}], []},
+            {"en", []},
             {nil, []},
             {%{"not a locale!" => "/x"}, []},
             {%{"en" => 42}, []},
@@ -82,6 +128,29 @@ defmodule Localize.HTML.LanguageSwitcherTest do
   end
 
   describe "language_switcher/1" do
+    test "renders a list of languages in its order" do
+      assigns = %{
+        urls: [{"ja", "/ja"}, %{locale: "fr", url: "/fr", title: "Accueil"}, {"en", "/en"}]
+      }
+
+      html =
+        rendered_to_string(~H"""
+        <LanguageSwitcher.language_switcher urls={@urls} current="fr" />
+        """)
+
+      document = LazyHTML.from_fragment(html)
+
+      assert document |> LazyHTML.query("a") |> LazyHTML.attribute("hreflang") == [
+               "ja",
+               "fr",
+               "en"
+             ]
+
+      assert document |> LazyHTML.query("a[aria-current]") |> LazyHTML.attribute("href") == [
+               "/fr"
+             ]
+    end
+
     test "renders a nav of links with hreflang, lang, dir and aria-current" do
       assigns = %{urls: @urls}
 

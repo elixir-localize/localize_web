@@ -4,11 +4,11 @@ Work planned for `localize_web`. Design documents, when a task needs one, live u
 
 ## Open
 
-* [ ] **Switcher order, extra fields and locale data** — `LanguageSwitcher.links/2` cannot keep the caller's order or carry per-entry fields (an edition's title), and names fall back to the default language when a locale's data is not loaded. Mishka gap 30.
-
 * [ ] **Warn when two Gettext locales collapse into one locale id** — `de` and `de_CH` both resolve to `de-CH` when only `de-CH` is supported, so they share one route tag and the routes and helpers can translate with different Gettext locales. `Localize.Routes.locales_from_gettext/1` should warn at compile time when a backend's locales collapse. Raised in #27.
 
 ## Blocked
+
+* [ ] **Name a switcher's language in itself when it is not a supported locale** — `LanguageSwitcher` names `fa` "Persian" where `fa` is not in Localize's `:supported_locales`, even with its data loaded. Blocked on localize's `LocaleDisplay.display_name/2` naming a locale in its own language outside the supported list (localize `TODO.md`, 2026-11-28). Mishka gap 30.
 
 * [ ] **Set the Gettext locale without a catalogue** — `gettext_locale: :always` on `PutLocale`, `put_locale_from_session/2` and `Live.LocalePrefix` is written, with tests. Blocked on a localize release carrying the `gettext_locale_id/2` threshold fix (`ja` matched `de` at distance 80); passes against localize `main`. Mishka gap 25.
 
@@ -17,6 +17,8 @@ Work planned for `localize_web`. Design documents, when a task needs one, live u
 * [ ] **Store only a chosen locale by default** — `Localize.Plug.PutSession` stores a locale from any source unless given `:from`, so an application gets the first-visit cookie until it opts out. Parked for 2.0: the new default breaks a LiveView in a live session that has not been given `Localize.Plug.live_session_locale/1`.
 
 ## Done
+
+* [x] **Switcher order and extra fields** — `LanguageSwitcher.links/2` takes a list that keeps its order, of pairs or maps whose other keys come back in `:data`; the current entry is matched by validated tag, not string. Mishka gap 30. 2026-11-28, unreleased (1.7.0).
 
 * [x] **Hreflang as data, tolerant of a bad entry** — `Hreflang.alternates/2` returns `{hreflang, url}` pairs; it and `links/2` take `invalid: :skip`, which logs and drops a bad entry; garbage input returns an error. Mishka gap 29. 2026-11-28, unreleased (1.7.0).
 
