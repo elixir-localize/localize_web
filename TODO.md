@@ -4,11 +4,11 @@ Work planned for `localize_web`. Design documents, when a task needs one, live u
 
 ## Open
 
-* [ ] **Stop handling locales as text** — rule 13 forbids downcasing, splitting or assembling a locale as a string. Sites: `Routes` `#{locale}`/`#{language}`/`#{territory}` and `:locale`/`:language`/`:territory` segments (`routes.ex` 1107–1113, 1172–1180); `Prefix`'s written prefix (`prefix.ex` 710, the 2026-11-25 lower-case convention); `LocalizedHelpers.strip_locale/1,2` and `strip_locale_by_id/2` (a regex and `_` split on locale names, `localized_helpers.ex` 675–690); `AcceptLanguage.tokenize/1` downcasing the header and returning `"en-us"` strings; `PutLocale.locale_from_host/2` building `"und-#{territory}"` (`put_locale.ex` 472). The URL segments need a localize function that writes a tag for a URL; the rest work on tags or subtags. Found 2026-11-29.
-
 * [ ] **Warn when two Gettext locales collapse into one locale id** — `de` and `de_CH` both resolve to `de-CH` when only `de-CH` is supported, so they share one route tag and the routes and helpers can translate with different Gettext locales. `Localize.Routes.locales_from_gettext/1` should warn at compile time when a backend's locales collapse. Raised in #27.
 
 ## Blocked
+
+* [ ] **Stop handling locales as text** — rule 13: `Routes` lower-cases the locale id, language and territory for `#{locale}`/`#{language}`/`#{territory}` segments (`routes.ex` 1107–1113, 1172–1180), `Prefix` lower-cases the canonical id for the URL prefix (`prefix.ex` 710), and `PutLocale.locale_from_host/2` builds `"und-#{territory}"`. Blocked on localize: a public function that writes a tag or subtag for a URL, and a public constructor from subtags (asked 2026-11-29). Landed: `AcceptLanguage.tokenize/1` no longer lower-cases, helper names are stripped by the route's recorded Gettext locale, and the TLD is no longer upper-cased.
 
 * [ ] **Rename `cldr_locale_id` for localize 1.12** — localize `main` (`112f44d4`) renames the tag field to `matched_locale_id` (the configured locale serving data) and adds `resolved_locale_id` (the locale itself); `LanguageTag.new/1` leaves `matched_locale_id` nil. Each of 43 uses in `lib` (10 files), 96 in `test` and 3 in guides is renamed by reading the site; `test/support/router.ex` reads it from `new!/1` and no longer compiles. Also compare `AcceptLanguage`'s `presented_locale/2` languages with `LanguageTag.requested_subtags/1` (a validated `und` holds `:en`); route `#{language}`/`#{territory}` segments stay maximized, as documented (`en` → `us`). Blocked on `localize ~> 1.12`.
 

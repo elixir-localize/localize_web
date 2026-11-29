@@ -469,7 +469,7 @@ defmodule Localize.Plug.PutLocale do
 
   # A country-code domain names its territory, unless no territory has the code.
   defp locale_from_tld(tld) do
-    case Localize.validate_territory(String.upcase(tld)) do
+    case Localize.validate_territory(tld) do
       {:ok, territory} -> Localize.validate_locale("und-#{territory}")
       {:error, _not_a_territory} -> nil
     end

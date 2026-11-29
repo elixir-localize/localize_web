@@ -18,6 +18,8 @@ All notable changes to this project will be documented in this file. This projec
 
 ### Changed
 
+* `Localize.AcceptLanguage.tokenize/1` returns each language range as the header wrote it (`"en-US"`, not `"en-us"`), and reads a weight whose name is `Q`.
+
 * `Localize.Routes.Prefix`, and so the `:path_prefix` source and the locale prefix plug and hook, match a prefix as a validated language tag rather than a lower-cased string: an alias such as `/fra` names `fr`, and a `:supported` entry that names no locale is skipped.
 
 * Under `:prefix_all`, `:exists?` is asked of the default locale too, and a page in neither it nor the visitor's locale is served where it stands rather than redirected to a missing page. The guide shows the plug in its own pipeline, so `/admin` is not sent to `/fr/admin`.

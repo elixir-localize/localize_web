@@ -8,7 +8,11 @@ defmodule Localize.AcceptLanguage do
 
   @doc """
   Tokenizes an `Accept-Language` header string into a list of
-  `{quality, language_tag_string}` tuples sorted by quality descending.
+  `{quality, language_range}` tuples sorted by quality descending.
+
+  Each language range is returned as the header wrote it, for
+  `Localize.validate_locale/1` to validate: a locale is never normalized
+  as text.
 
   ### Arguments
 
@@ -16,18 +20,17 @@ defmodule Localize.AcceptLanguage do
 
   ### Returns
 
-  * A list of `{quality, language_tag_string}` tuples. A `header` that is not a string has no tags.
+  * A list of `{quality, language_range}` tuples. A `header` that is not a string has no ranges.
 
   ### Examples
 
       iex> Localize.AcceptLanguage.tokenize("en-US,en;q=0.9,fr;q=0.8")
-      [{1.0, "en-us"}, {0.9, "en"}, {0.8, "fr"}]
+      [{1.0, "en-US"}, {0.9, "en"}, {0.8, "fr"}]
 
   """
   @spec tokenize(term()) :: [{float(), String.t()}]
   def tokenize(header) when is_binary(header) do
     header
-    |> String.downcase()
     |> String.replace(~r/\s/, "")
     |> String.split(",", trim: true)
     |> Enum.map(&parse_tag/1)
@@ -270,21 +273,33 @@ defmodule Localize.AcceptLanguage do
   defp matched({:ok, _locale} = match), do: match
   defp matched({:error, _no_match}), do: nil
 
-  # Split on the `;q=` weight parameter. A well-formed tag has at most one
+  # Split a range from its parameters. A well-formed range has at most one
   # weight, but real-world Accept-Language headers sometimes contain
   # duplicates (e.g. `"ja;q=0.9;q=0.9"`). Per RFC 9110 §5.3 duplicates are
   # invalid, but a lenient parser takes the first weight and ignores the
-  # rest rather than crashing.
+  # rest rather than crashing. A parameter name is case-insensitive, so
+  # `Q=0.5` is a weight too.
   defp parse_tag(segment) do
-    case String.split(segment, ";q=") do
-      [tag] ->
-        {1.0, tag}
+    [tag | parameters] = String.split(segment, ";")
 
-      [tag, quality | _extra] ->
-        case Float.parse(quality) do
-          {q, _rest} when q > 0.0 and q <= 1.0 -> {q, tag}
-          _invalid -> :invalid
-        end
+    case Enum.find(parameters, &weight?/1) do
+      nil -> {1.0, tag}
+      weight -> weighted(tag, weight)
+    end
+  end
+
+  defp weight?(<<name, "=", _value::binary>>) when name in [?q, ?Q] do
+    true
+  end
+
+  defp weight?(_parameter) do
+    false
+  end
+
+  defp weighted(tag, <<_name, "=", quality::binary>>) do
+    case Float.parse(quality) do
+      {q, _rest} when q > 0.0 and q <= 1.0 -> {q, tag}
+      _invalid -> :invalid
     end
   end
 end

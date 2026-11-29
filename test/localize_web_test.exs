@@ -3,7 +3,7 @@ defmodule LocalizeWebTest do
 
   test "accept_language tokenize" do
     tokens = Localize.AcceptLanguage.tokenize("en-US,en;q=0.9,fr;q=0.8")
-    assert [{1.0, "en-us"}, {0.9, "en"}, {0.8, "fr"}] = tokens
+    assert [{1.0, "en-US"}, {0.9, "en"}, {0.8, "fr"}] = tokens
   end
 
   test "accept_language best_match finds valid locale" do

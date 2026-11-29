@@ -18,12 +18,12 @@ defmodule Localize.AcceptLanguageTest do
     end
 
     test "single language with region" do
-      assert [{1.0, "en-us"}] = AcceptLanguage.tokenize("en-US")
+      assert [{1.0, "en-US"}] = AcceptLanguage.tokenize("en-US")
     end
 
     test "multiple languages with quality values" do
       tokens = AcceptLanguage.tokenize("en-US,en;q=0.9,fr;q=0.8")
-      assert [{1.0, "en-us"}, {0.9, "en"}, {0.8, "fr"}] = tokens
+      assert [{1.0, "en-US"}, {0.9, "en"}, {0.8, "fr"}] = tokens
     end
 
     test "explicit q=1.0 treated same as implicit" do
@@ -31,14 +31,23 @@ defmodule Localize.AcceptLanguageTest do
       assert [{1.0, "de"}, {0.5, "en"}] = tokens
     end
 
+    test "returns each range as the header wrote it, never normalized as text" do
+      assert [{1.0, "zh-Hant-TW"}, {0.5, "EN"}] = AcceptLanguage.tokenize("zh-Hant-TW, EN;q=0.5")
+    end
+
+    test "reads a weight whatever the case of its name, and ignores other parameters" do
+      assert [{1.0, "fr"}, {0.5, "en"}] = AcceptLanguage.tokenize("en;Q=0.5, fr;level=1")
+      assert [] = AcceptLanguage.tokenize("en;q=0, fr;Q=2")
+    end
+
     test "two-digit quality precision" do
       tokens = AcceptLanguage.tokenize("en-US;q=0.95,fr;q=0.85")
-      assert [{0.95, "en-us"}, {0.85, "fr"}] = tokens
+      assert [{0.95, "en-US"}, {0.85, "fr"}] = tokens
     end
 
     test "wildcard is filtered out" do
       tokens = AcceptLanguage.tokenize("fr-CH, fr;q=0.9, en;q=0.8, *;q=0.5")
-      assert [{1.0, "fr-ch"}, {0.9, "fr"}, {0.8, "en"}] = tokens
+      assert [{1.0, "fr-CH"}, {0.9, "fr"}, {0.8, "en"}] = tokens
     end
 
     test "wildcard-only header returns empty list" do
@@ -86,7 +95,7 @@ defmodule Localize.AcceptLanguageTest do
 
     test "script subtags preserved" do
       tokens = AcceptLanguage.tokenize("zh-Hans,zh-Hant-HK;q=0.9,sr-Latn;q=0.8")
-      assert [{1.0, "zh-hans"}, {0.9, "zh-hant-hk"}, {0.8, "sr-latn"}] = tokens
+      assert [{1.0, "zh-Hans"}, {0.9, "zh-Hant-HK"}, {0.8, "sr-Latn"}] = tokens
     end
 
     test "Norwegian variants" do
@@ -102,7 +111,7 @@ defmodule Localize.AcceptLanguageTest do
 
     test "mixed case region subtags are lowercased" do
       tokens = AcceptLanguage.tokenize("zh-CN,en-US;q=0.5")
-      assert [{1.0, "zh-cn"}, {0.5, "en-us"}] = tokens
+      assert [{1.0, "zh-CN"}, {0.5, "en-US"}] = tokens
     end
 
     test "underscore in locale tag (non-standard but common)" do
@@ -131,7 +140,7 @@ defmodule Localize.AcceptLanguageTest do
     end
 
     test "Chrome reduced accept-language (single entry)" do
-      assert [{1.0, "en-us"}] = AcceptLanguage.tokenize("en-US")
+      assert [{1.0, "en-US"}] = AcceptLanguage.tokenize("en-US")
     end
 
     test "complex real-world header with many entries" do
@@ -140,7 +149,7 @@ defmodule Localize.AcceptLanguageTest do
 
       tokens = AcceptLanguage.tokenize(header)
       assert length(tokens) == 9
-      assert {1.0, "es-es"} = hd(tokens)
+      assert {1.0, "es-ES"} = hd(tokens)
     end
 
     test "semicolon-only malformed header does not crash" do
@@ -158,7 +167,7 @@ defmodule Localize.AcceptLanguageTest do
       # Per RFC 9110 §5.3 duplicates are invalid; the parser takes the
       # first weight rather than crashing.
       tokens = AcceptLanguage.tokenize("ja-JP,ja;q=0.9;q=0.9,en;q=0.8;q=0.8")
-      assert [{1.0, "ja-jp"}, {0.9, "ja"}, {0.8, "en"}] = tokens
+      assert [{1.0, "ja-JP"}, {0.9, "ja"}, {0.8, "en"}] = tokens
     end
   end
 

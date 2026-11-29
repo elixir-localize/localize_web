@@ -1490,8 +1490,8 @@ defmodule Localize.Routes do
     other
   end
 
-  defp strip_locale_from_helper(%{private: %{localize_locale: locale}} = route) do
-    do_strip_locale_from_helper(route, locale)
+  defp strip_locale_from_helper(%{private: %{localize_gettext_locale: _gettext_locale}} = route) do
+    %{route | helper: Localize.Routes.LocalizedHelpers.base_helper(route)}
   end
 
   defp strip_locale_from_helper(%{private: %{}} = other) do
@@ -1502,22 +1502,12 @@ defmodule Localize.Routes do
     route
   end
 
-  defp do_strip_locale_from_helper(%{helper: helper} = route, locale) do
-    helper = Localize.Routes.LocalizedHelpers.strip_locale(helper, locale)
-    %{route | helper: helper}
-  end
-
   defp locale_from_args(%{private: %{localize_locale: locale}}) do
     locale
   end
 
   defp locale_from_args(_other) do
     nil
-  end
-
-  @doc false
-  def strip_locale(route) do
-    Localize.Routes.LocalizedHelpers.strip_locale(route)
   end
 
   defp escape_interpolation(path) do

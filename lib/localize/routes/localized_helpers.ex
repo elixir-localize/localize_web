@@ -90,7 +90,7 @@ defmodule Localize.Routes.LocalizedHelpers do
           localized_route?(route),
           suffix <- @known_suffixes do
         {_bins, vars} = :lists.unzip(exprs.binding)
-        {strip_locale(route.helper), suffix, route.plug_opts, vars}
+        {base_helper(route), suffix, route.plug_opts, vars}
       end
 
     Enum.uniq_by(entries, fn {name, suffix, action, vars} ->
@@ -105,7 +105,7 @@ defmodule Localize.Routes.LocalizedHelpers do
           suffix <- @known_suffixes,
           localized_route?(route) do
         {_bins, vars} = :lists.unzip(exprs.binding)
-        {strip_locale(route.helper), suffix, vars}
+        {base_helper(route), suffix, vars}
       end
 
     Enum.uniq_by(entries, fn {name, suffix, vars} -> {name, suffix, length(vars)} end)
@@ -273,7 +273,7 @@ defmodule Localize.Routes.LocalizedHelpers do
   end
 
   defp helper_key({route, exprs}) do
-    {strip_locale(route.helper), length(exprs.binding)}
+    {base_helper(route), length(exprs.binding)}
   end
 
   defp action_locales(routes, route_locales) do
@@ -323,8 +323,8 @@ defmodule Localize.Routes.LocalizedHelpers do
   end
 
   defp catch_all(groups, helper_module) do
-    for {helper, routes_and_exprs} <- groups,
-        proxy_helper = strip_locale(helper),
+    for {helper, [{first_route, _first_exprs} | _] = routes_and_exprs} <- groups,
+        proxy_helper = base_helper(first_route),
         helper != proxy_helper do
       routes =
         routes_and_exprs
@@ -542,7 +542,7 @@ defmodule Localize.Routes.LocalizedHelpers do
   def helper_by_locale(routes) do
     routes
     |> Enum.group_by(fn {route, _exprs} ->
-      if localized_route?(route), do: strip_locale(route.helper), else: route.helper
+      if localized_route?(route), do: base_helper(route), else: route.helper
     end)
     |> Enum.map(fn {helper, routes} ->
       {helper, routes_by_locale(routes)}
@@ -650,45 +650,32 @@ defmodule Localize.Routes.LocalizedHelpers do
 
   def hreflang_links(_url_map, _options), do: {:ok, {:safe, []}}
 
+  # `Localize.Routes` names a localized route's helper with its Gettext locale
+  # as a suffix on each of the helper's names (`user_fr_face_fr`, nested), so
+  # that every locale's route has a helper of its own. The helpers are
+  # generated under the name without those suffixes, which are removed by the
+  # Gettext locale the route records, never by reading a locale from the name.
   @doc false
-  def strip_locale(helper, locale)
-
-  def strip_locale(helper, %Localize.LanguageTag{} = locale) do
-    case Localize.Locale.gettext_locale_id(locale, nil) do
-      {:ok, gettext_locale} -> strip_locale(helper, gettext_locale)
-      _ -> strip_locale_by_id(helper, locale.cldr_locale_id)
-    end
-  rescue
-    _ -> strip_locale_by_id(helper, locale.cldr_locale_id)
+  def base_helper(%{helper: helper, private: %{localize_gettext_locale: gettext_locale}})
+      when is_binary(helper) do
+    strip_locale(helper, gettext_locale)
   end
 
-  def strip_locale(helper, nil) do
+  def base_helper(%{helper: helper}) do
     helper
   end
 
-  def strip_locale(nil = helper, _locale) do
-    helper
+  @doc false
+  def strip_locale(nil, _gettext_locale) do
+    nil
   end
 
-  def strip_locale(helper, locale_name) when is_binary(locale_name) do
+  def strip_locale(helper, gettext_locale) when is_binary(gettext_locale) do
+    suffix = "_" <> gettext_locale
+
     helper
-    |> String.split(Regex.compile!("(_#{locale_name}_)|(_#{locale_name}$)"), trim: true)
+    |> String.split(suffix <> "_")
     |> Enum.join("_")
-  end
-
-  defp strip_locale_by_id(helper, locale_id) when is_atom(locale_id) do
-    locale_str = to_string(locale_id) |> String.downcase()
-    strip_locale(helper, locale_str)
-  end
-
-  @doc false
-  def strip_locale(helper) when is_binary(helper) do
-    locale =
-      helper
-      |> String.split("_")
-      |> Enum.reverse()
-      |> hd()
-
-    strip_locale(helper, locale)
+    |> String.replace_suffix(suffix, "")
   end
 end
