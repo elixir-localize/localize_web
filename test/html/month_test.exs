@@ -8,30 +8,52 @@ defmodule Localize.HTML.Month.Test do
   from calendar years.
   """
 
-  defmodule HebrewCalendar do
+  # Calendars of the shape Localize accepts: every `Calendar` callback
+  # `Calendar.ISO`'s, and an `info/0` naming the CLDR calendar whose month
+  # names they take. `PlainCalendar` has no `info/0`, so it cannot say what
+  # its months are named.
+  defmodule ISOCallbacks do
     @moduledoc false
 
-    def cldr_calendar_type, do: :hebrew
+    defmacro __using__(_options) do
+      quote unquote: false do
+        @behaviour Calendar
 
-    def days_in_month(_year, _month), do: 30
+        for {name, arity} <- Calendar.behaviour_info(:callbacks) do
+          arguments = Macro.generate_arguments(arity, __MODULE__)
+
+          @impl true
+          def unquote(name)(unquote_splicing(arguments)) do
+            Calendar.ISO.unquote(name)(unquote_splicing(arguments))
+          end
+        end
+      end
+    end
+  end
+
+  defmodule HebrewCalendar do
+    @moduledoc false
+    use Localize.HTML.Month.Test.ISOCallbacks
+
+    def info do
+      %{cldr_calendar_type: :hebrew}
+    end
   end
 
   defmodule PersianCalendar do
     @moduledoc false
+    use Localize.HTML.Month.Test.ISOCallbacks
 
-    def cldr_calendar_type, do: :persian
-
-    def days_in_month(_year, _month), do: 30
+    def info do
+      %{cldr_calendar_type: :persian}
+    end
   end
 
   defmodule PlainCalendar do
     @moduledoc false
-
-    def days_in_month(_year, _month), do: 30
+    use Localize.HTML.Month.Test.ISOCallbacks
   end
 
-  # Minimal calendar modules: `days_in_month/2` is the `Calendar` callback
-  # the helper checks for, and `cldr_calendar_type/0` names CLDR's labels.
   @hebrew_calendar __MODULE__.HebrewCalendar
   @persian_calendar __MODULE__.PersianCalendar
   @plain_calendar __MODULE__.PlainCalendar
@@ -61,8 +83,8 @@ defmodule Localize.HTML.Month.Test do
                )
     end
 
-    test "falls back to Gregorian labels when the calendar module does not identify a CLDR calendar" do
-      assert [{"January", 1}] =
+    test "refuses a calendar module that does not say what its months are named" do
+      assert {:error, %Localize.UnknownCalendarError{}} =
                Localize.HTML.Month.month_options(
                  calendar: @plain_calendar,
                  months: [1],

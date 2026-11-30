@@ -38,7 +38,7 @@ defmodule Localize.HTML.Month do
 
   * `:months` defines the list of month numbers, from 1 to 13, to be displayed. The default is `1..12`.
 
-  * `:calendar` is the calendar module from which the month names are derived. The default is `Calendar.ISO`, which renders Gregorian labels. If the calendar module exports `cldr_calendar_type/0`, the returned atom selects the CLDR calendar used for the labels (for example, `Calendrical.Hebrew` returns `:hebrew`). Calendars without that function fall back to Gregorian labels. Anything that is not a calendar module, including a CLDR calendar type such as `:hebrew`, returns an error.
+  * `:calendar` is the calendar module whose month names are shown, as `Localize.Calendar.months/2` takes it. The default is `Calendar.ISO`, which shows Gregorian names. Anything `Localize.Calendar.validate_calendar/1` refuses, including a CLDR calendar type such as `:hebrew`, returns an error.
 
   * `:year` is the year from which the number of months is derived. The default is the current year.
 
@@ -58,7 +58,7 @@ defmodule Localize.HTML.Month do
 
   * A `t:Phoenix.HTML.safe/0` select tag, or
 
-  * `{:error, exception}` when an option is invalid.
+  * `{:error, exception}` when an option is invalid, or `Localize.Calendar.months/2` returns an error.
 
   ### Examples
 
@@ -72,17 +72,15 @@ defmodule Localize.HTML.Month do
         ) :: Phoenix.HTML.safe() | {:error, Exception.t()}
 
   def select(form, field, options \\ []) do
-    case validate_options(options) do
-      {:ok, options} ->
-        select_options =
-          options
-          |> Map.drop(@omit_from_select_options)
-          |> Map.to_list()
+    with {:ok, options} <- validate_options(options),
+         {:ok, month_names} <- month_names(options) do
+      select_options =
+        options
+        |> Map.drop(@omit_from_select_options)
+        |> Map.to_list()
 
-        PhoenixHTMLHelpers.Form.select(form, field, build_month_options(options), select_options)
-
-      {:error, exception} ->
-        {:error, exception}
+      month_options = build_month_options(options, month_names)
+      PhoenixHTMLHelpers.Form.select(form, field, month_options, select_options)
     end
   end
 
@@ -101,14 +99,15 @@ defmodule Localize.HTML.Month do
 
   * A list of `{month_name, month_number}` tuples, or
 
-  * `{:error, exception}` when an option is invalid.
+  * `{:error, exception}` when an option is invalid, or `Localize.Calendar.months/2` returns an error.
 
   """
   @spec month_options(select_options) :: list(tuple()) | {:error, Exception.t()}
 
   def month_options(options \\ []) do
-    with {:ok, options} <- validate_options(options) do
-      build_month_options(options)
+    with {:ok, options} <- validate_options(options),
+         {:ok, month_names} <- month_names(options) do
+      build_month_options(options, month_names)
     end
   end
 
@@ -138,14 +137,11 @@ defmodule Localize.HTML.Month do
     }
   end
 
-  # A calendar is a module implementing the `Calendar` behaviour. A CLDR
-  # calendar type such as `:hebrew` is not a calendar and is rejected.
+  # Localize decides what a calendar is: a CLDR calendar type such as
+  # `:hebrew` is not one.
   defp validate_calendar(%{calendar: calendar} = options) do
-    if is_atom(calendar) and Code.ensure_loaded?(calendar) and
-         function_exported?(calendar, :days_in_month, 2) do
+    with :ok <- Localize.Calendar.validate_calendar(calendar) do
       {:ok, options}
-    else
-      {:error, Localize.UnknownCalendarError.exception(calendar: calendar)}
     end
   end
 
@@ -156,17 +152,25 @@ defmodule Localize.HTML.Month do
   defp validate_month(month) when month in 1..13, do: {:ok, month}
   defp validate_month(month), do: Options.invalid(month, :month)
 
-  defp build_month_options(options) do
-    months = Map.fetch!(options, :months)
-    locale = Map.fetch!(options, :locale)
-    style = Map.fetch!(options, :style)
-    collator = Map.fetch!(options, :collator)
-    mapper = Map.fetch!(options, :mapper)
-    calendar = Map.fetch!(options, :calendar)
+  # The calendar's month names in the locale, in the requested style, from
+  # Localize's calendar data.
+  defp month_names(options) do
+    %{locale: locale, calendar: calendar, style: style} = options
 
-    # `validate_locale/1` resolves the option to a language tag before this
-    # runs, so the CLDR id is always reachable directly.
-    month_names = get_month_names(locale.matched_locale_id, style, calendar)
+    case Localize.Calendar.months(locale, calendar) do
+      {:ok, %{format: %{^style => names}}} when is_map(names) ->
+        {:ok, names}
+
+      {:ok, _months} ->
+        {:ok, %{}}
+
+      {:error, exception} ->
+        {:error, exception}
+    end
+  end
+
+  defp build_month_options(options, month_names) do
+    %{months: months, collator: collator, mapper: mapper} = options
 
     months
     |> Enum.map(fn month_number ->
@@ -176,36 +180,4 @@ defmodule Localize.HTML.Month do
     |> collator.()
     |> Enum.map(&mapper.(&1))
   end
-
-  defp get_month_names(locale_id, style, calendar) do
-    calendar_key = calendar_style_key(style)
-    calendar_type = calendar_type(calendar)
-
-    case Localize.Locale.get(locale_id, [
-           :dates,
-           :calendars,
-           calendar_type,
-           :months,
-           :format,
-           calendar_key
-         ]) do
-      {:ok, months} when is_map(months) ->
-        months
-
-      _ ->
-        Enum.into(1..12, %{}, fn n -> {n, "Month #{n}"} end)
-    end
-  end
-
-  defp calendar_type(calendar) do
-    if function_exported?(calendar, :cldr_calendar_type, 0) do
-      calendar.cldr_calendar_type()
-    else
-      :gregorian
-    end
-  end
-
-  defp calendar_style_key(:wide), do: :wide
-  defp calendar_style_key(:abbreviated), do: :abbreviated
-  defp calendar_style_key(:narrow), do: :narrow
 end

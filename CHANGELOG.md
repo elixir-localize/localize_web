@@ -22,6 +22,8 @@ All notable changes to this project will be documented in this file. This projec
 
 * `Localize.Plug.PutLocale.locale_from_host/2` returns the territory's likely language with the territory (`example.au` gives `en-AU`, where it gave `und-AU`), and `Localize.AcceptLanguage.best_match/2` presents a tag that names no language the same way.
 
+* `Localize.HTML.Month` takes its month names from `Localize.Calendar.months/2` and its calendar check from `Localize.Calendar.validate_calendar/1`, so a calendar module without `info/0` returns `Localize.UnknownCalendarError` instead of Gregorian names.
+
 * `Localize.AcceptLanguage.tokenize/1` returns each language range as the header wrote it (`"en-US"`, not `"en-us"`), and reads a weight whose name is `Q`.
 
 * `Localize.Routes.Prefix`, and so the `:path_prefix` source and the locale prefix plug and hook, match a prefix as a validated language tag rather than a lower-cased string: an alias such as `/fra` names `fr`, and a `:supported` entry that names no locale is skipped.
