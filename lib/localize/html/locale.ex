@@ -216,7 +216,7 @@ defmodule Localize.HTML.Locale do
     locale_string =
       if locale.canonical_locale_id,
         do: to_string(locale.canonical_locale_id),
-        else: to_string(locale.cldr_locale_id)
+        else: to_string(locale.matched_locale_id)
 
     display_name =
       case Localize.Locale.LocaleDisplay.display_name(
@@ -233,6 +233,6 @@ end
 
 defimpl Phoenix.HTML.Safe, for: Localize.LanguageTag do
   def to_iodata(language_tag) do
-    to_string(language_tag.canonical_locale_id || language_tag.cldr_locale_id)
+    to_string(language_tag.canonical_locale_id || language_tag.matched_locale_id)
   end
 end

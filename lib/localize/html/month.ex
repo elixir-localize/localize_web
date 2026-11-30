@@ -166,7 +166,7 @@ defmodule Localize.HTML.Month do
 
     # `validate_locale/1` resolves the option to a language tag before this
     # runs, so the CLDR id is always reachable directly.
-    month_names = get_month_names(locale.cldr_locale_id, style, calendar)
+    month_names = get_month_names(locale.matched_locale_id, style, calendar)
 
     months
     |> Enum.map(fn month_number ->

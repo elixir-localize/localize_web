@@ -22,7 +22,7 @@ defmodule Localize.VerifiedRoutes do
 
       # ~q"/users" generates, where `route_locales` are the language tags
       # of the Gettext locales :de, :en and :fr:
-      case Localize.Routes.route_locale(Localize.get_locale(), route_locales).cldr_locale_id do
+      case Localize.Routes.route_locale(Localize.get_locale(), route_locales).matched_locale_id do
         :de -> ~p"/benutzer"
         :en -> ~p"/users"
         :fr -> ~p"/utilisateurs"
@@ -302,7 +302,7 @@ defmodule Localize.VerifiedRoutes do
       Localize.VerifiedRoutes.sigil_q_case_clauses(route_ast, [], route_locales, gettext)
 
     pairs =
-      Enum.map(route_locales, fn %Localize.LanguageTag{cldr_locale_id: locale_id} ->
+      Enum.map(route_locales, fn %Localize.LanguageTag{matched_locale_id: locale_id} ->
         case_expr =
           quote location: :keep do
             case unquote(locale_id) do
@@ -365,7 +365,7 @@ defmodule Localize.VerifiedRoutes do
     case_clauses = sigil_q_case_clauses(route, flags, route_locales, gettext)
 
     quote location: :keep do
-      case Localize.Routes.route_locale(unquote(locale), unquote(Macro.escape(route_locales))).cldr_locale_id do
+      case Localize.Routes.route_locale(unquote(locale), unquote(Macro.escape(route_locales))).matched_locale_id do
         unquote(case_clauses)
       end
     end
@@ -409,7 +409,7 @@ defmodule Localize.VerifiedRoutes do
   defp declared_locales([_ | _] = locale_ids, gettext_locales) do
     declared_ids = Enum.flat_map(locale_ids, &declared_locale_id(&1, gettext_locales))
 
-    case Enum.filter(gettext_locales, &(&1.cldr_locale_id in declared_ids)) do
+    case Enum.filter(gettext_locales, &(&1.matched_locale_id in declared_ids)) do
       [] -> raise ArgumentError, "none of the locales #{inspect(locale_ids)} has localized routes"
       [_ | _] = route_locales -> route_locales
     end
@@ -424,7 +424,7 @@ defmodule Localize.VerifiedRoutes do
   defp declared_locale_id(locale_id, gettext_locales)
        when is_atom(locale_id) or is_binary(locale_id) do
     case Localize.validate_locale(locale_id) do
-      {:ok, %Localize.LanguageTag{cldr_locale_id: id}} ->
+      {:ok, %Localize.LanguageTag{matched_locale_id: id}} ->
         gettext_locale_id(id, locale_id, gettext_locales)
 
       {:error, exception} ->
@@ -439,7 +439,7 @@ defmodule Localize.VerifiedRoutes do
   end
 
   defp gettext_locale_id(id, locale_id, gettext_locales) do
-    if Enum.any?(gettext_locales, &(&1.cldr_locale_id == id)) do
+    if Enum.any?(gettext_locales, &(&1.matched_locale_id == id)) do
       [id]
     else
       IO.warn(
@@ -482,12 +482,12 @@ defmodule Localize.VerifiedRoutes do
           Localize.Routes.interpolate_and_translate_path(route, locale, gettext_backend)
 
         quote location: :keep do
-          unquote(locale.cldr_locale_id) -> sigil_p(unquote(translated_route), unquote(flags))
+          unquote(locale.matched_locale_id) -> sigil_p(unquote(translated_route), unquote(flags))
         end
 
       {:error, _reason} ->
         IO.warn(
-          "Locale #{inspect(locale.cldr_locale_id)} has no associated gettext locale. " <>
+          "Locale #{inspect(locale.matched_locale_id)} has no associated gettext locale. " <>
             "Cannot translate #{inspect(route)}",
           []
         )

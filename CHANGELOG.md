@@ -18,6 +18,10 @@ All notable changes to this project will be documented in this file. This projec
 
 ### Changed
 
+* Requires Localize 1.12, and reads a locale's configured locale from its `matched_locale_id`, Localize's new name for `cldr_locale_id`.
+
+* `Localize.Plug.PutLocale.locale_from_host/2` returns the territory's likely language with the territory (`example.au` gives `en-AU`, where it gave `und-AU`), and `Localize.AcceptLanguage.best_match/2` presents a tag that names no language the same way.
+
 * `Localize.AcceptLanguage.tokenize/1` returns each language range as the header wrote it (`"en-US"`, not `"en-us"`), and reads a weight whose name is `Q`.
 
 * `Localize.Routes.Prefix`, and so the `:path_prefix` source and the locale prefix plug and hook, match a prefix as a validated language tag rather than a lower-cased string: an alias such as `/fra` names `fr`, and a `:supported` entry that names no locale is skipped.
@@ -25,6 +29,10 @@ All notable changes to this project will be documented in this file. This projec
 * Under `:prefix_all`, `:exists?` is asked of the default locale too, and a page in neither it nor the visitor's locale is served where it stands rather than redirected to a missing page. The guide shows the plug in its own pipeline, so `/admin` is not sent to `/fr/admin`.
 
 ### Fixed
+
+* The HTML helpers sort names by a tailoring that reorders accented letters, such as `de-u-co-phonebk` and Swedish, which Localize 1.11 ignored for them.
+
+* `Localize.HTML.LanguageSwitcher` names a language that is not a supported locale in itself once it is loaded with `Localize.Locale.load_and_store/1`: `fa` is "فارسی", not "Persian".
 
 * `Localize.HTML.Hreflang.links/2` returns an error for a value that is not a map, options that are not a keyword list, and a locale or URL that is not a string, where it raised.
 

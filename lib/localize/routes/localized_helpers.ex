@@ -278,9 +278,9 @@ defmodule Localize.Routes.LocalizedHelpers do
 
   defp action_locales(routes, route_locales) do
     routes
-    |> Enum.group_by(& &1.plug_opts, & &1.private.localize_locale.cldr_locale_id)
+    |> Enum.group_by(& &1.plug_opts, & &1.private.localize_locale.matched_locale_id)
     |> Map.new(fn {action, locale_ids} ->
-      {action, Enum.filter(route_locales, &(&1.cldr_locale_id in locale_ids))}
+      {action, Enum.filter(route_locales, &(&1.matched_locale_id in locale_ids))}
     end)
   end
 
@@ -305,7 +305,7 @@ defmodule Localize.Routes.LocalizedHelpers do
         def helper(
               unquote(helper_fun_name),
               unquote(suffix),
-              %Localize.LanguageTag{cldr_locale_id: unquote(locale.cldr_locale_id)},
+              %Localize.LanguageTag{matched_locale_id: unquote(locale.matched_locale_id)},
               conn_or_endpoint,
               plug_opts,
               unquote_splicing(vars),
@@ -520,7 +520,7 @@ defmodule Localize.Routes.LocalizedHelpers do
             for locale <- unquote(Macro.escape(locales)) do
               Localize.with_locale(locale, fn ->
                 {
-                  to_string(locale.cldr_locale_id),
+                  to_string(locale.matched_locale_id),
                   unquote(:"#{helper}_url")(conn_or_endpoint, plug_opts, unquote_splicing(vars))
                 }
               end)

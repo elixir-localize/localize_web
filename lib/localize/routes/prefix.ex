@@ -83,7 +83,7 @@ defmodule Localize.Routes.Prefix do
   ### Examples
 
       iex> {:ok, {locale, rest}} = Localize.Routes.Prefix.split("/fr/about?page=2", ["en", "fr"])
-      iex> {locale.cldr_locale_id, rest}
+      iex> {locale.matched_locale_id, rest}
       {:fr, "/about?page=2"}
 
       iex> Localize.Routes.Prefix.split("/fr-ca/about", ["en", "fr"])
@@ -155,7 +155,7 @@ defmodule Localize.Routes.Prefix do
          {:ok, {_locale, rest}} <- split_entry(path, entries),
          {:ok, entry} <- match_entry(locale, entries),
          {:ok, default} <- default_entry(mode, options, entries) do
-      {:ok, join(entry, default, rest)}
+      join(entry, default, rest)
     end
   end
 
@@ -220,12 +220,12 @@ defmodule Localize.Routes.Prefix do
       ...>     supported: ["en", "fr", "ar"],
       ...>     unprefixed_locale: fn "/no-lang" -> "ar" end
       ...>   )
-      iex> locale.cldr_locale_id
+      iex> locale.matched_locale_id
       :ar
 
       iex> {:serve, locale} =
       ...>   Localize.Routes.Prefix.target("/fr/about", :en, default: :en, supported: ["en", "fr"])
-      iex> locale.cldr_locale_id
+      iex> locale.matched_locale_id
       :fr
 
   """
@@ -496,7 +496,14 @@ defmodule Localize.Routes.Prefix do
 
     case Enum.find(candidates, &exists?(context.exists, context.page, &1)) do
       nil -> {:serve, visitor}
-      entry -> {:redirect, join(entry, nil, context.rest), 302}
+      entry -> redirect(entry, context.rest)
+    end
+  end
+
+  defp redirect(entry, rest) do
+    case join(entry, nil, rest) do
+      {:ok, path} -> {:redirect, path, 302}
+      {:error, _exception} = error -> error
     end
   end
 
@@ -636,7 +643,7 @@ defmodule Localize.Routes.Prefix do
     end)
   end
 
-  defp validated(%Localize.LanguageTag{cldr_locale_id: locale_id} = locale)
+  defp validated(%Localize.LanguageTag{matched_locale_id: locale_id} = locale)
        when not is_nil(locale_id) do
     {:ok, locale}
   end
@@ -685,12 +692,16 @@ defmodule Localize.Routes.Prefix do
   end
 
   # The default locale has no prefix under `:prefix_others`, so its address
-  # is the path without one. `/` in French is `/fr`, not `/fr/`.
+  # is the path without one. `/` in French is `/fr`, not `/fr/`. A prefix
+  # is the supported locale's canonical tag written as a URL segment, in
+  # lower case: `zh-Hant` is written `zh-hant`.
   defp join(entry, default, rest) do
     if same_locale?(entry, default) do
-      rest
+      {:ok, rest}
     else
-      prefixed(written(entry), rest)
+      with {:ok, prefix} <- Localize.LanguageTag.url_segment(entry) do
+        {:ok, prefixed(prefix, rest)}
+      end
     end
   end
 
@@ -700,14 +711,6 @@ defmodule Localize.Routes.Prefix do
     else
       "/" <> prefix <> "/" <> tail
     end
-  end
-
-  # A prefix is written as the canonical tag of the supported locale, in
-  # lower case: `zh-Hant` is written `zh-hant`.
-  defp written(%Localize.LanguageTag{canonical_locale_id: canonical}) do
-    canonical
-    |> to_string()
-    |> String.downcase()
   end
 
   defp mode(options) do

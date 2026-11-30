@@ -39,7 +39,7 @@ defmodule Localize.Plug.LocalePrefixTest do
   end
 
   defp served(conn) do
-    {conn.halted, PutLocale.get_locale(conn).cldr_locale_id, PutLocale.get_locale_source(conn)}
+    {conn.halted, PutLocale.get_locale(conn).matched_locale_id, PutLocale.get_locale_source(conn)}
   end
 
   def url_mode(%Localize.Routes.Request{host: "all.example"}) do
@@ -64,7 +64,7 @@ defmodule Localize.Plug.LocalePrefixTest do
         locale,
         published \\ %{"/about" => [:en, :fr], "/news" => [:en]}
       ) do
-    locale.cldr_locale_id in Map.get(published, rest, [])
+    locale.matched_locale_id in Map.get(published, rest, [])
   end
 
   def bad_mode(_conn) do
@@ -114,7 +114,7 @@ defmodule Localize.Plug.LocalePrefixTest do
           put_locale: [gettext: MyApp.Gettext, content_language: true]
         )
 
-      assert Localize.get_locale().cldr_locale_id == :en
+      assert Localize.get_locale().matched_locale_id == :en
       assert Gettext.get_locale(MyApp.Gettext) == "en"
       assert get_resp_header(conn, "content-language") == ["en"]
     end
@@ -272,10 +272,11 @@ defmodule Localize.Plug.LocalePrefixTest do
   describe "settings" do
     test "takes PutLocale's supported locales and default by default" do
       conn = request("/fr/about", [], put_locale: [supported: ["de", "fr"], default: "de"])
+      {:ok, german} = Localize.validate_locale("de")
 
       assert LocalePrefix.get_settings(conn) == %{
                mode: :prefix_others,
-               default: Localize.LanguageTag.new!("de"),
+               default: german,
                supported: ["de", "fr"],
                param: "locale",
                exists?: nil,

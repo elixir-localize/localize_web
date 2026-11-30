@@ -39,7 +39,7 @@ iex> Localize.Routes.Prefix.target("/en/about?page=2", :fr, options)
 iex> Localize.Routes.Prefix.target("/about", :fr, [mode: :prefix_all] ++ options)
 {:redirect, "/fr/about", 302}
 iex> {:serve, locale} = Localize.Routes.Prefix.target("/about", :fr, options)
-iex> locale.cldr_locale_id
+iex> locale.matched_locale_id
 :en
 ```
 
@@ -49,7 +49,7 @@ A prefix must name a supported locale exactly: validated, it is the same languag
 
 ```elixir
 iex> {:ok, {locale, rest}} = Localize.Routes.Prefix.split("/ZH_HANT/blog", ["en", "zh-Hant"])
-iex> {locale.cldr_locale_id, rest}
+iex> {locale.matched_locale_id, rest}
 {:"zh-Hant", "/blog"}
 iex> Localize.Routes.Prefix.split("/fr-ca/about", ["en", "fr"])
 {:ok, {nil, "/fr-ca/about"}}

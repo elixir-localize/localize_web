@@ -36,6 +36,15 @@ defmodule Localize.HTML.LanguageSwitcherTest do
       assert by_locale["fr"].url == "/fr/a-propos"
     end
 
+    test "names a language that is not a supported locale in itself once it is loaded" do
+      # `fa` is not in the test's `:supported_locales`; naming never loads
+      # data, so the application loads each listed language once.
+      :ok = Localize.Locale.load_and_store(:fa)
+      [persian] = entries(%{"fa" => "/fa/about"}, current: :en)
+
+      assert {persian.name, persian.lang, persian.dir} == {"فارسی", "fa", "rtl"}
+    end
+
     test "leaves out x-default, which names no language" do
       locales = @urls |> entries(current: :en) |> Enum.map(& &1.locale)
 

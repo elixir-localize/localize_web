@@ -237,7 +237,7 @@ The `~q` sigil generates a `case` expression at compile time that dispatches to 
 
 ```elixir
 # ~q"/users" compiles to something like:
-case Localize.get_locale().cldr_locale_id do
+case Localize.get_locale().matched_locale_id do
   :de -> ~p"/benutzer"
   :en -> ~p"/users"
   :fr -> ~p"/utilisateurs"

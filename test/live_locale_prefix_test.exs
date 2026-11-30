@@ -12,7 +12,7 @@ defmodule Localize.LiveLocalePrefixTest.Sites do
   end
 
   def published?(%Localize.Routes.Request{}, rest, locale) do
-    rest != "/news" or locale.cldr_locale_id == :en
+    rest != "/news" or locale.matched_locale_id == :en
   end
 
   def stored_locale(%Localize.Routes.Request{}, "/legal") do
@@ -35,7 +35,7 @@ defmodule Localize.LiveLocalePrefixTest.PageLive do
     {:noreply,
      assign(socket,
        uri: uri,
-       locale: Localize.get_locale().cldr_locale_id,
+       locale: Localize.get_locale().matched_locale_id,
        gettext: Gettext.get_locale(MyApp.Gettext),
        contact: Localize.Routes.Prefix.localized_path(socket, "/contact"),
        supported: Enum.join(Localize.Live.LocalePrefix.get_settings(socket).supported, " ")
@@ -67,7 +67,7 @@ defmodule Localize.LiveLocalePrefixTest.AdminPlug do
 
   @impl Plug
   def call(conn, _options) do
-    Plug.Conn.send_resp(conn, 200, to_string(Localize.get_locale().cldr_locale_id))
+    Plug.Conn.send_resp(conn, 200, to_string(Localize.get_locale().matched_locale_id))
   end
 end
 

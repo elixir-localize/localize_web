@@ -325,7 +325,7 @@ iex> Localize.HTML.Month.month_options(style: :abbreviated, locale: "de")
 />
 ```
 
-Each language is named in itself and cased for a menu, "Français", "العربية", "日本語", so a reader finds their own language whatever the page is in. Each link carries `hreflang`, `lang` and `dir`, so a screen reader reads it in the right voice and Arabic or Persian runs right to left, and the current language carries `aria-current="page"`. The current language is found as `Localize.Plug.PutLocale` matches a locale, so a page in `fr-CA` marks `fr`. The names come from each locale's own data, so the languages should be locales Localize is configured for. The key `"x-default"` is left out.
+Each language is named in itself and cased for a menu, "Français", "العربية", "日本語", so a reader finds their own language whatever the page is in. Each link carries `hreflang`, `lang` and `dir`, so a screen reader reads it in the right voice and Arabic or Persian runs right to left, and the current language carries `aria-current="page"`. The current language is found as `Localize.Plug.PutLocale` matches a locale, so a page in `fr-CA` marks `fr`. The names come from each language's own data, which naming never loads: a language that is not one of Localize's `:supported_locales`, such as `fa`, is named in itself ("فارسی") once the application has loaded it with `Localize.Locale.load_and_store/1`, once when it starts, and in the default locale's language until then. The key `"x-default"` is left out.
 
 `navigate` links with a live navigation, for a live session that serves every language. An application with markup of its own, flags or a dropdown, takes the entries from `Localize.HTML.LanguageSwitcher.links/2`:
 

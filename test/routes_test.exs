@@ -68,7 +68,7 @@ defmodule Localize.Routes.Test do
       assert Map.get(conn.private, :phoenix_action) == :show
       assert Map.get(conn.private, :phoenix_controller) == PageController
       assert conn.path_info == ["pages_fr", "1"]
-      assert %{localize_locale: %Localize.LanguageTag{cldr_locale_id: :fr}} = conn.private
+      assert %{localize_locale: %Localize.LanguageTag{matched_locale_id: :fr}} = conn.private
     end
   end
 
@@ -173,7 +173,7 @@ defmodule Localize.Routes.Test do
     test "a route with private: @page_private keeps section: :docs next to its locale fr" do
       conn = get(build_conn(), "/fr/sections/1")
       assert conn.private.section == :docs
-      assert conn.private.localize_locale.cldr_locale_id == :fr
+      assert conn.private.localize_locale.matched_locale_id == :fr
     end
 
     @endpoint MyApp.Endpoint

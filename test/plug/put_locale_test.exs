@@ -87,7 +87,7 @@ defmodule Localize.Plug.PutLocaleTest do
 
     test "accepts :default as a locale string" do
       options = PutLocale.init(default: "fr")
-      assert %Localize.LanguageTag{cldr_locale_id: :fr} = options[:default]
+      assert %Localize.LanguageTag{matched_locale_id: :fr} = options[:default]
     end
 
     test "accepts :default as an MFA tuple" do
@@ -134,7 +134,7 @@ defmodule Localize.Plug.PutLocaleTest do
 
       locale = conn.private[:localize_locale]
       assert %Localize.LanguageTag{} = locale
-      assert locale.cldr_locale_id == :fr
+      assert locale.matched_locale_id == :fr
       assert locale.language == :fr
     end
 
@@ -147,7 +147,7 @@ defmodule Localize.Plug.PutLocaleTest do
         |> PutLocale.call(options)
 
       locale = conn.private[:localize_locale]
-      assert locale.cldr_locale_id == :de
+      assert locale.matched_locale_id == :de
       assert locale.language == :de
     end
 
@@ -161,7 +161,7 @@ defmodule Localize.Plug.PutLocaleTest do
 
       locale = conn.private[:localize_locale]
       assert %Localize.LanguageTag{} = locale
-      assert locale.cldr_locale_id == @default_locale.cldr_locale_id
+      assert locale.matched_locale_id == @default_locale.matched_locale_id
     end
   end
 
@@ -190,7 +190,7 @@ defmodule Localize.Plug.PutLocaleTest do
         |> put_private(:localize_locale, "fr")
         |> PutLocale.call(options)
 
-      assert %Localize.LanguageTag{cldr_locale_id: :fr} = conn.private[:localize_locale]
+      assert %Localize.LanguageTag{matched_locale_id: :fr} = conn.private[:localize_locale]
     end
   end
 
@@ -205,7 +205,7 @@ defmodule Localize.Plug.PutLocaleTest do
 
       locale = conn.private[:localize_locale]
       assert %Localize.LanguageTag{} = locale
-      assert locale.cldr_locale_id == :de
+      assert locale.matched_locale_id == :de
       assert locale.language == :de
     end
   end
@@ -223,7 +223,7 @@ defmodule Localize.Plug.PutLocaleTest do
 
       locale = conn.private[:localize_locale]
       assert %Localize.LanguageTag{} = locale
-      assert locale.cldr_locale_id == :fr
+      assert locale.matched_locale_id == :fr
       assert locale.language == :fr
     end
 
@@ -237,7 +237,7 @@ defmodule Localize.Plug.PutLocaleTest do
         |> PutLocale.call(options)
 
       locale = conn.private[:localize_locale]
-      assert locale.cldr_locale_id == @default_locale.cldr_locale_id
+      assert locale.matched_locale_id == @default_locale.matched_locale_id
     end
   end
 
@@ -268,7 +268,7 @@ defmodule Localize.Plug.PutLocaleTest do
 
       locale = conn.private[:localize_locale]
       assert %Localize.LanguageTag{} = locale
-      assert locale.cldr_locale_id == @default_locale.cldr_locale_id
+      assert locale.matched_locale_id == @default_locale.matched_locale_id
     end
 
     test "selects highest quality matching locale" do
@@ -299,7 +299,7 @@ defmodule Localize.Plug.PutLocaleTest do
       assert locale.territory == :DE
     end
 
-    test "sets locale from .au TLD" do
+    test "sets locale from .au TLD in the territory's likely language" do
       options = PutLocale.init(from: [:host])
 
       conn =
@@ -307,9 +307,8 @@ defmodule Localize.Plug.PutLocaleTest do
         |> conn("http://example.au/")
         |> PutLocale.call(options)
 
-      locale = conn.private[:localize_locale]
-      assert %Localize.LanguageTag{} = locale
-      assert locale.territory == :AU
+      {:ok, australian} = Localize.validate_locale("en-AU")
+      assert conn.private[:localize_locale] == australian
     end
 
     test "does not set locale from generic TLD" do
@@ -322,7 +321,7 @@ defmodule Localize.Plug.PutLocaleTest do
 
       locale = conn.private[:localize_locale]
       # Falls back to default since .com is generic
-      assert locale.cldr_locale_id == @default_locale.cldr_locale_id
+      assert locale.matched_locale_id == @default_locale.matched_locale_id
     end
   end
 
@@ -337,7 +336,7 @@ defmodule Localize.Plug.PutLocaleTest do
 
       locale = conn.private[:localize_locale]
       assert %Localize.LanguageTag{} = locale
-      assert locale.cldr_locale_id == :fr
+      assert locale.matched_locale_id == :fr
       assert locale.language == :fr
     end
 
@@ -351,7 +350,7 @@ defmodule Localize.Plug.PutLocaleTest do
 
       locale = conn.private[:localize_locale]
       assert %Localize.LanguageTag{} = locale
-      assert locale.cldr_locale_id == :fr
+      assert locale.matched_locale_id == :fr
       assert locale.language == :fr
     end
   end
@@ -367,7 +366,7 @@ defmodule Localize.Plug.PutLocaleTest do
         |> PutLocale.call(options)
 
       locale = conn.private[:localize_locale]
-      assert locale.cldr_locale_id == :de
+      assert locale.matched_locale_id == :de
     end
 
     test "with the default order a query locale wins over the session and accept-language" do
@@ -378,7 +377,7 @@ defmodule Localize.Plug.PutLocaleTest do
         |> init_test_session(%{PutLocale.session_key() => "ja"})
         |> PutLocale.call(PutLocale.init([]))
 
-      assert conn.private[:localize_locale].cldr_locale_id == :fr
+      assert conn.private[:localize_locale].matched_locale_id == :fr
     end
 
     test "with the default order a route locale wins over the session and accept-language" do
@@ -390,7 +389,7 @@ defmodule Localize.Plug.PutLocaleTest do
         |> init_test_session(%{PutLocale.session_key() => "ja"})
         |> PutLocale.call(PutLocale.init([]))
 
-      assert conn.private[:localize_locale].cldr_locale_id == :fr
+      assert conn.private[:localize_locale].matched_locale_id == :fr
     end
 
     test "with the default order the session wins over accept-language" do
@@ -401,7 +400,7 @@ defmodule Localize.Plug.PutLocaleTest do
         |> init_test_session(%{PutLocale.session_key() => "ja"})
         |> PutLocale.call(PutLocale.init([]))
 
-      assert conn.private[:localize_locale].cldr_locale_id == :ja
+      assert conn.private[:localize_locale].matched_locale_id == :ja
     end
 
     test "with the default order accept-language applies when nothing else is set" do
@@ -412,7 +411,7 @@ defmodule Localize.Plug.PutLocaleTest do
         |> init_test_session(%{})
         |> PutLocale.call(PutLocale.init([]))
 
-      assert conn.private[:localize_locale].cldr_locale_id == :de
+      assert conn.private[:localize_locale].matched_locale_id == :de
     end
 
     test "falls through to next source when first has no locale" do
@@ -425,7 +424,7 @@ defmodule Localize.Plug.PutLocaleTest do
         |> PutLocale.call(options)
 
       locale = conn.private[:localize_locale]
-      assert locale.cldr_locale_id == :fr
+      assert locale.matched_locale_id == :fr
     end
   end
 
@@ -517,7 +516,7 @@ defmodule Localize.Plug.PutLocaleTest do
       conn = PutLocale.call(conn, options)
 
       assert get_resp_header(conn, "vary") == []
-      assert conn.private[:localize_locale].cldr_locale_id == :fr
+      assert conn.private[:localize_locale].matched_locale_id == :fr
     end
 
     test "vary: false leaves an existing Vary line as it is" do
@@ -560,7 +559,7 @@ defmodule Localize.Plug.PutLocaleTest do
     end
 
     defp sources_outcome(conn) do
-      {PutLocale.get_locale(conn).cldr_locale_id, PutLocale.get_locale_source(conn),
+      {PutLocale.get_locale(conn).matched_locale_id, PutLocale.get_locale_source(conn),
        get_resp_header(conn, "vary")}
     end
 
@@ -616,7 +615,7 @@ defmodule Localize.Plug.PutLocaleTest do
 
       locale = conn.private[:localize_locale]
       assert %Localize.LanguageTag{} = locale
-      assert locale.cldr_locale_id == @default_locale.cldr_locale_id
+      assert locale.matched_locale_id == @default_locale.matched_locale_id
     end
 
     test "does not set locale when default is :none and no locale found" do
@@ -643,7 +642,7 @@ defmodule Localize.Plug.PutLocaleTest do
         |> PutLocale.call(options)
 
       locale = conn.private[:localize_locale]
-      assert locale.cldr_locale_id == :fr
+      assert locale.matched_locale_id == :fr
     end
   end
 
@@ -657,7 +656,7 @@ defmodule Localize.Plug.PutLocaleTest do
 
       process_locale = Localize.get_locale()
       assert %Localize.LanguageTag{} = process_locale
-      assert process_locale.cldr_locale_id == :de
+      assert process_locale.matched_locale_id == :de
     end
   end
 
@@ -746,6 +745,18 @@ defmodule Localize.Plug.PutLocaleTest do
       assert locale.language == :fr
     end
 
+    test "returns the territory's likely language with the territory" do
+      for {host, expected} <- [
+            {"example.au", "en-AU"},
+            {"example.ch", "de-CH"},
+            {"example.tw", "zh-TW"},
+            {"example.be", "nl-BE"}
+          ] do
+        {:ok, likely} = Localize.validate_locale(expected)
+        assert PutLocale.locale_from_host(host) == {:ok, likely}, "#{host} is not #{expected}"
+      end
+    end
+
     test "returns nil for generic TLD" do
       assert PutLocale.locale_from_host("example.com") == nil
     end
@@ -813,7 +824,7 @@ defmodule Localize.Plug.PutLocaleTest do
 
       locale = PutLocale.get_locale(conn)
       assert %Localize.LanguageTag{} = locale
-      assert locale.cldr_locale_id == :de
+      assert locale.matched_locale_id == :de
     end
 
     test "returns nil when no locale has been set" do
@@ -845,7 +856,7 @@ defmodule Localize.Plug.PutLocaleTest do
           {"accept-language", "fr"}
         ])
 
-      assert PutLocale.get_locale(conn).cldr_locale_id == :fr
+      assert PutLocale.get_locale(conn).matched_locale_id == :fr
       assert PutLocale.get_locale_source(conn) == :accept_language
     end
 
@@ -931,7 +942,9 @@ defmodule Localize.Plug.PutLocaleTest do
           value <- ["tlh", "TLH", "tlh-u-nu-latn", "pt", "ru", "es-MX"] do
         conn = resolved(build.(value), [source, :accept_language])
 
-        assert {source, value, PutLocale.get_locale(conn).cldr_locale_id} == {source, value, :fr}
+        assert {source, value, PutLocale.get_locale(conn).matched_locale_id} ==
+                 {source, value, :fr}
+
         assert PutLocale.get_locale_source(conn) == :accept_language
       end
     end
@@ -955,14 +968,14 @@ defmodule Localize.Plug.PutLocaleTest do
       for value <- ["und", "UND", "root", "und-u-nu-latn", "und_u_nu_latn"] do
         conn = resolved(conn(:get, "/?locale=" <> value), [:query, :accept_language])
 
-        assert {value, PutLocale.get_locale(conn).cldr_locale_id} == {value, :und}
+        assert {value, PutLocale.get_locale(conn).matched_locale_id} == {value, :und}
         assert PutLocale.get_locale_source(conn) == :query
       end
 
       conn =
         resolved(put_private(conn(:get, "/"), :localize_locale, :und), [:route, :accept_language])
 
-      assert PutLocale.get_locale(conn).cldr_locale_id == :und
+      assert PutLocale.get_locale(conn).matched_locale_id == :und
     end
 
     test "treats a tag that was parsed and not validated the same way" do
@@ -974,7 +987,7 @@ defmodule Localize.Plug.PutLocaleTest do
           :accept_language
         ])
 
-      assert PutLocale.get_locale(conn).cldr_locale_id == :fr
+      assert PutLocale.get_locale(conn).matched_locale_id == :fr
       assert PutLocale.get_locale_source(conn) == :accept_language
 
       {:ok, root} = Localize.LanguageTag.parse("und")
@@ -982,7 +995,7 @@ defmodule Localize.Plug.PutLocaleTest do
       conn =
         resolved(put_private(conn(:get, "/"), :localize_locale, root), [:route, :accept_language])
 
-      assert PutLocale.get_locale(conn).cldr_locale_id == :und
+      assert PutLocale.get_locale(conn).matched_locale_id == :und
       assert PutLocale.get_locale_source(conn) == :route
     end
 
@@ -995,7 +1008,7 @@ defmodule Localize.Plug.PutLocaleTest do
         |> PutLocale.call(PutLocale.init([]))
         |> Localize.Plug.PutSession.call(Localize.Plug.PutSession.init(from: [:query]))
 
-      assert PutLocale.get_locale(conn).cldr_locale_id == :fr
+      assert PutLocale.get_locale(conn).matched_locale_id == :fr
       assert get_session(conn, "localize_locale") == nil
       refute Localize.Plug.PutSession.stored?(conn)
     end
@@ -1009,7 +1022,7 @@ defmodule Localize.Plug.PutLocaleTest do
           ] do
         conn = resolved(conn(:get, "/?locale=" <> value), [:query, :accept_language])
 
-        assert {value, PutLocale.get_locale(conn).cldr_locale_id} == {value, expected}
+        assert {value, PutLocale.get_locale(conn).matched_locale_id} == {value, expected}
         assert PutLocale.get_locale_source(conn) == :query
       end
     end
@@ -1078,7 +1091,7 @@ defmodule Localize.Plug.PutLocaleTest do
           |> put_req_header("accept-language", "fr")
           |> call_with(from: [source, :accept_language], supported: ["en", "fr"])
 
-        assert {source, value, PutLocale.get_locale(conn).cldr_locale_id} ==
+        assert {source, value, PutLocale.get_locale(conn).matched_locale_id} ==
                  {source, value, :fr}
 
         assert PutLocale.get_locale_source(conn) == :accept_language
@@ -1099,12 +1112,12 @@ defmodule Localize.Plug.PutLocaleTest do
         |> put_req_header("accept-language", "de-CH, it;q=0.9, en;q=0.5")
         |> call_with(from: [:accept_language], supported: ["en", "fr"])
 
-      assert PutLocale.get_locale(conn).cldr_locale_id == :en
+      assert PutLocale.get_locale(conn).matched_locale_id == :en
     end
 
     test "takes the host's locale only when it matches an entry" do
       conn = call_with(conn(:get, "http://example.fr/"), from: [:host], supported: ["en", "fr"])
-      assert PutLocale.get_locale(conn).cldr_locale_id == :fr
+      assert PutLocale.get_locale(conn).matched_locale_id == :fr
       assert PutLocale.get_locale_source(conn) == :host
 
       conn = call_with(conn(:get, "http://example.de/"), from: [:host], supported: ["en", "fr"])
@@ -1122,7 +1135,7 @@ defmodule Localize.Plug.PutLocaleTest do
           |> put_req_header("accept-language", "fr")
           |> call_with(from: [:query, :accept_language], supported: supported)
 
-        assert {host, PutLocale.get_locale(conn).cldr_locale_id} == {host, expected}
+        assert {host, PutLocale.get_locale(conn).matched_locale_id} == {host, expected}
       end
     end
 
@@ -1133,7 +1146,7 @@ defmodule Localize.Plug.PutLocaleTest do
           supported: {__MODULE__, :site_locales}
         )
 
-      assert PutLocale.get_locale(conn).cldr_locale_id == :ja
+      assert PutLocale.get_locale(conn).matched_locale_id == :ja
     end
 
     test "takes no locale from the request when the function returns something other than a list" do
@@ -1199,7 +1212,7 @@ defmodule Localize.Plug.PutLocaleTest do
           ] do
         conn = prefixed(path, from: [:path_prefix])
 
-        assert {path, PutLocale.get_locale(conn).cldr_locale_id} == {path, locale_id}
+        assert {path, PutLocale.get_locale(conn).matched_locale_id} == {path, locale_id}
         assert PutLocale.get_locale_source(conn) == :path_prefix
       end
     end
@@ -1212,7 +1225,7 @@ defmodule Localize.Plug.PutLocaleTest do
           ])
 
         assert {path, PutLocale.get_locale_source(conn)} == {path, :accept_language}
-        assert PutLocale.get_locale(conn).cldr_locale_id == :fr
+        assert PutLocale.get_locale(conn).matched_locale_id == :fr
       end
     end
 
@@ -1235,9 +1248,9 @@ defmodule Localize.Plug.PutLocaleTest do
           supported: {__MODULE__, :prefix_locales}
         )
 
-      assert PutLocale.get_locale(german).cldr_locale_id == :de
+      assert PutLocale.get_locale(german).matched_locale_id == :de
       assert PutLocale.get_locale_source(other) == :default
-      assert PutLocale.get_locale(french).cldr_locale_id == :fr
+      assert PutLocale.get_locale(french).matched_locale_id == :fr
     end
 
     test "is a miss for a path with no locale segment, so the default decides" do
@@ -1263,7 +1276,8 @@ defmodule Localize.Plug.PutLocaleTest do
              ) ==
                :default
 
-      assert PutLocale.get_locale(prefixed("/und/x", from: [:path_prefix])).cldr_locale_id == :und
+      assert PutLocale.get_locale(prefixed("/und/x", from: [:path_prefix])).matched_locale_id ==
+               :und
     end
 
     test "adds no vary header, as the address names the language" do
@@ -1333,7 +1347,7 @@ defmodule Localize.Plug.PutLocaleTest do
         |> put_req_header("accept-language", "fr")
         |> PutLocale.call(PutLocale.init(from: [:host, :accept_language]))
 
-      assert PutLocale.get_locale(conn).cldr_locale_id == :fr
+      assert PutLocale.get_locale(conn).matched_locale_id == :fr
       assert PutLocale.get_locale_source(conn) == :accept_language
     end
   end

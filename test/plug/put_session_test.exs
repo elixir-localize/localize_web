@@ -89,7 +89,7 @@ defmodule Localize.Plug.PutSessionTest do
 
       session_value = get_session(conn, "localize_locale")
       assert %Localize.LanguageTag{} = session_value
-      assert session_value.cldr_locale_id == :fr
+      assert session_value.matched_locale_id == :fr
       assert session_value.language == :fr
     end
   end
@@ -179,8 +179,8 @@ defmodule Localize.Plug.PutSessionTest do
       admin = PutLocale.call(conn, PutLocale.init(from: [:session], session_key: "admin_locale"))
       pages = PutLocale.call(conn, PutLocale.init(from: [:session]))
 
-      assert PutLocale.get_locale(admin).cldr_locale_id == :de
-      assert PutLocale.get_locale(pages).cldr_locale_id == :fr
+      assert PutLocale.get_locale(admin).matched_locale_id == :de
+      assert PutLocale.get_locale(pages).matched_locale_id == :fr
     end
 
     test "PutLocale refuses a session key that is not a non-empty string" do
@@ -224,7 +224,7 @@ defmodule Localize.Plug.PutSessionTest do
 
       locale = conn2.private[:localize_locale]
       assert %Localize.LanguageTag{} = locale
-      assert locale.cldr_locale_id == :de
+      assert locale.matched_locale_id == :de
     end
 
     test "locale stored as language_tag can be read back by PutLocale" do
@@ -252,7 +252,7 @@ defmodule Localize.Plug.PutSessionTest do
 
       locale = conn2.private[:localize_locale]
       assert %Localize.LanguageTag{} = locale
-      assert locale.cldr_locale_id == :fr
+      assert locale.matched_locale_id == :fr
     end
   end
 
@@ -313,7 +313,7 @@ defmodule Localize.Plug.PutSessionTest do
     test "does not store a locale inferred from accept-language, and sets no cookie" do
       conn = visit("/", @chosen, &put_req_header(&1, "accept-language", "fr"))
 
-      assert PutLocale.get_locale(conn).cldr_locale_id == :fr
+      assert PutLocale.get_locale(conn).matched_locale_id == :fr
       assert PutLocale.get_locale_source(conn) == :accept_language
       assert get_session(conn, "localize_locale") == nil
       assert conn.resp_cookies == %{}
@@ -339,7 +339,7 @@ defmodule Localize.Plug.PutSessionTest do
           |> put_req_header("accept-language", "fr")
         end)
 
-      assert PutLocale.get_locale(conn).cldr_locale_id == :de
+      assert PutLocale.get_locale(conn).matched_locale_id == :de
       assert PutLocale.get_locale_source(conn) == :session
       assert get_session(conn, "localize_locale") == "de"
     end

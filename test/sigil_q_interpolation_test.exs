@@ -122,7 +122,7 @@ defmodule SigilQInterpolationTest do
       assert path_for(:de, "/#{locale}/locale/pages/1") == "/de/locale/pages_de/1"
 
       # The process locale is untouched.
-      assert Localize.get_locale().cldr_locale_id == :en
+      assert Localize.get_locale().matched_locale_id == :en
     end
   end
 

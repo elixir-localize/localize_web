@@ -15,7 +15,7 @@ defmodule Localize.Routes.PrefixTest do
   end
 
   defp locale_id({:ok, {locale, rest}}) do
-    {locale.cldr_locale_id, rest}
+    {locale.matched_locale_id, rest}
   end
 
   describe "split/2" do
@@ -189,13 +189,13 @@ defmodule Localize.Routes.PrefixTest do
         Prefix.target(path, locale, Keyword.merge([default: :en, supported: @supported], options))
 
       case result do
-        {:serve, locale} -> {:serve, locale.cldr_locale_id}
+        {:serve, locale} -> {:serve, locale.matched_locale_id}
         other -> other
       end
     end
 
     def published?(rest, locale, published \\ %{"/about" => [:en, :fr], "/news" => [:en]}) do
-      locale.cldr_locale_id in Map.get(published, rest, [])
+      locale.matched_locale_id in Map.get(published, rest, [])
     end
 
     test "under :prefix_others serves a path by its prefix, and redirects the default prefix with a 301" do
@@ -264,7 +264,7 @@ defmodule Localize.Routes.PrefixTest do
       test_pid = self()
 
       exists = fn rest, locale ->
-        send(test_pid, {:asked, rest, locale.cldr_locale_id})
+        send(test_pid, {:asked, rest, locale.matched_locale_id})
         false
       end
 

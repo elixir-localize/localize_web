@@ -135,6 +135,41 @@ plug Localize.Plug.PutLocale,
 
 The segment is a hit only when, validated, it is the same language tag as a supported locale, so `/FR/about` and `/zh_hant/about` name `fr` and `zh-Hant`. Unlike an identifier in a query parameter, it is not matched by closeness: the prefix is part of the application's own addresses, so `/fr-ca/about` is not read as French where only `fr` is supported, and a page whose slug happens to resemble a language is never taken for one. The plug leaves the segment in the path, where the router matches it, and `Localize.Plug.PutLocale.get_locale_source/1` returns `:path_prefix` when it decided. Redirecting the default locale's prefix, routing both forms of an address from one router block, live navigation and building addresses in each language are covered in the [runtime locale routing guide](runtime-locale-routing.md).
 
+### A locale from the host
+
+The `:host` source infers a locale from the domain the request was made to. A domain names a territory, not a language, so the language is inferred, and the inference is CLDR's: the territory's likely language in its likely subtags data.
+
+```elixir
+plug Localize.Plug.PutLocale,
+  from: [:route, :session, :accept_language, :host]
+```
+
+`Localize.Plug.PutLocale.locale_from_host/2` does the inference, in four steps:
+
+1. The last label of `conn.host` is the top-level domain, in any case. No other label is read: `fr.example.ca` is `.ca`, and `example.co.uk` is `.uk`.
+
+2. Only a two-letter ASCII country-code domain names a territory. A generic domain (`.com`, `.org`, `.app`), an internationalized country-code domain (`.рф`, written `xn--p1ai`), a single-label host such as `localhost`, an IP address and a host ending in a dot yield nothing. So do the country-code domains mostly bought for their letters rather than their country: `.ai`, `.cc`, `.co`, `.fm`, `.gg`, `.io`, `.ly`, `.me`, `.nu`, `.sh`, `.st`, `.to`, `.tv` and `.ws`. The `:generic_tlds` option replaces that list, so `generic_tlds: []` lets a Colombian site's `.co` name Colombia.
+
+3. The domain is validated as a territory, with CLDR's territory aliases: `.uk` is `GB` and `.su` is `RU`. A two-letter domain that names no territory yields nothing.
+
+4. The locale is the territory's likely language with the territory: `example.au` is `en-AU`, `example.ch` is `de-CH`, `example.be` is `nl-BE` and `example.br` is `pt-BR`. It is inferred whether or not the application supports that language.
+
+The plug then matches that locale against the supported locales, as it does every other source. When it matches none, the host yields nothing and the next source is consulted. With Localize configured for `en`, `fr` and `de`:
+
+| Host | Inferred | No `:supported` option | `supported: ["en", "fr", "de"]` | `supported: ["en-AU", "fr"]` |
+|---|---|---|---|---|
+| `example.au` | `en-AU` | `en-AU` | `en` | `en-AU` |
+| `example.uk` | `en-GB` | `en-GB` | `en` | `en-AU` |
+| `example.ch` | `de-CH` | `de-CH` | `de` | nothing |
+| `example.be` | `nl-BE` | nothing | nothing | nothing |
+| `example.br` | `pt-BR` | nothing | nothing | nothing |
+
+Matched against the configured locales, the locale keeps the territory. Its data is that of the configured locale serving it, `en` for `en-AU` unless `en-AU` is configured, while anything Localize derives from the territory is Australian: a currency format shows `A$1,234.50`, where `en` shows `$1,234.50`, and the `lang` attribute `Localize.HTML.Document.attributes/1` writes is `en-AU`. Matched against a `:supported` list, the locale is the validated tag of the entry that matched, as for every source, so `example.au` sets `en`.
+
+The likely subtags data gives one language for each territory, so a territory's other languages are never inferred. `.be` is Dutch: where Dutch is not supported, a Belgian domain yields nothing although French and German are official there. `.ch` is German, never French or Italian; `.ca` is English, never French; `.in` is Hindi, never English. That is why `:host` belongs after the sources that carry a language — the path, the session, `accept-language` — rather than before them. A site whose hosts name their language another way, such as `fr.example.ca`, finds it with a `{Module, function}` source.
+
+A locale inferred from the host is not a visitor's choice. `Localize.Plug.PutSession` stores it by default, and does not when its `:from` option leaves `:host` out (see [Storing only a locale the visitor chose](#storing-only-a-locale-the-visitor-chose)).
+
 ### The :param Option
 
 The `:param` option specifies the parameter name to look for in query, path, body, and cookie sources. The default is `"locale"`. For example, with `param: "lang"`, the plug will look for `?lang=fr` in query params or a `lang` path parameter.
@@ -314,7 +349,7 @@ Beyond the common sources shown above, `Localize.Plug.PutLocale` supports these 
 
 * `:path_prefix` — takes the first segment of the path when it names a supported locale exactly. See [A language prefix on the path](#a-language-prefix-on-the-path).
 
-* `:host` — extracts the top-level domain from the hostname and resolves it to a locale. For example, `example.co.uk` resolves to a UK English locale. Generic TLDs like `.com`, `.org`, and `.net` are ignored.
+* `:host` — infers a locale from a country-code top-level domain: the territory's likely language with the territory, so `example.au` is `en-AU` and `example.co.uk` is `en-GB`. Generic domains such as `.com` yield nothing. See [A locale from the host](#a-locale-from-the-host).
 
 * `:route` — reads the locale assigned to a route by the `localize/1` macro. See the [Phoenix Localized Routing](phoenix-localized-routing.md) guide for details.
 

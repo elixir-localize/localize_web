@@ -8,6 +8,17 @@ defmodule Localize.Plug.PutLocale do
   @default_from [:route, :path, :query, :session, :accept_language]
   @default_param_name "locale"
 
+  # Country-code TLDs sold and used as generic domains far more often than as
+  # country markers. Resolving these to a territory produces a language the
+  # reader is unlikely to speak — ".co" would yield Spanish, ".me" Serbian,
+  # ".ly" Arabic — on domains chosen for the letters, not the country.
+  #
+  # A miss here is cheap: the next entry in :from is consulted. A wrong answer
+  # is expensive. The doubtful cases are therefore excluded, and the list is
+  # replaceable via the :generic_tlds option for a site that genuinely is
+  # Colombian or Montenegrin.
+  @generic_use_cctlds ~w(ai cc co fm gg io ly me nu sh st to tv ws)
+
   @moduledoc """
   Plug that discovers and sets the locale for the current process.
 
@@ -58,7 +69,7 @@ defmodule Localize.Plug.PutLocale do
 
     * `:route` will look for a locale in the route that was matched under the key `private.#{inspect(@private_key)}`.
 
-    * `:host` will attempt to resolve a locale from the hostname top-level domain.
+    * `:host` will infer a locale from the top-level domain of `conn.host`: the territory a country-code domain names, in that territory's likely language, so `example.au` is `en-AU` and `example.be` is `nl-BE`. It is then matched against the supported locales like any other source, so `example.be` yields nothing where Dutch is not supported. See `locale_from_host/2` for every step, and the `:generic_tlds` option.
 
     * `{Module, function, args}` in which case the indicated function will be called. If it returns `{:ok, locale}` then the locale is set. `locale` must be a `t:Localize.LanguageTag.t/0`.
 
@@ -71,6 +82,8 @@ defmodule Localize.Plug.PutLocale do
     > When the plug reads `:session` or `:cookie` the response carries `vary: cookie`, and a shared cache that honours it can reuse the response only for the visitor it was made for. The default list reads the session for every request with no locale in its URL. An application with a shared cache in front of its pages leaves `:session` and `:cookie` out of this list. Setting `vary: false` with either still in the list is no substitute: the cache then serves one visitor's language to another.
 
   * `:default` is the default locale to set if no locale is found by other configured methods. It can be a string like `"en"` or a `Localize.LanguageTag` struct. It may also be `:none` to indicate that no locale is to be set by default. Lastly, it may also be a `{Module, function, args}` or `{Module, function}` tuple. The default is `Localize.default_locale/0` (resolved at runtime, not compile time).
+
+  * `:generic_tlds` is the list of lower-case country-code domains the `:host` source treats as generic, and takes no locale from, as for `locale_from_host/2`. The default is `#{inspect(@generic_use_cctlds)}`.
 
   * `:gettext` is a Gettext backend module or a list of Gettext backend modules on which the locale will be set. The default is `[]` (no Gettext backends).
 
@@ -130,17 +143,6 @@ defmodule Localize.Plug.PutLocale do
   # "com" upcases to "COM", which is the ISO alpha-3 code for Comoros and
   # validates to :KM.
   @cctld_length 2
-
-  # Country-code TLDs sold and used as generic domains far more often than as
-  # country markers. Resolving these to a territory produces a language the
-  # reader is unlikely to speak — ".co" would yield Spanish, ".me" Serbian,
-  # ".ly" Arabic — on domains chosen for the letters, not the country.
-  #
-  # A miss here is cheap: the next entry in :from is consulted. A wrong answer
-  # is expensive. The doubtful cases are therefore excluded, and the list is
-  # replaceable via the :generic_tlds option for a site that genuinely is
-  # Colombian or Montenegrin.
-  @generic_use_cctlds ~w(ai cc co fm gg io ly me nu sh st to tv ws)
 
   @doc false
   def init(options) do
@@ -241,7 +243,7 @@ defmodule Localize.Plug.PutLocale do
 
   defp warn_no_gettext_locale(gettext_backend, locale) do
     Logger.warning(
-      "Localize.Plug.PutLocale: locale #{inspect(locale.cldr_locale_id)} does not have " <>
+      "Localize.Plug.PutLocale: locale #{inspect(locale.matched_locale_id)} does not have " <>
         "a matching Gettext locale for backend #{inspect(gettext_backend)}. " <>
         "No Gettext locale has been set. Give gettext_locale: :always to set it regardless."
     )
@@ -340,7 +342,7 @@ defmodule Localize.Plug.PutLocale do
       iex> conn =
       ...>   Plug.Test.conn(:get, "/?locale=fr")
       ...>   |> Localize.Plug.PutLocale.call(Localize.Plug.PutLocale.init(from: [:query]))
-      iex> Localize.Plug.PutLocale.get_locale(conn).cldr_locale_id
+      iex> Localize.Plug.PutLocale.get_locale(conn).matched_locale_id
       :fr
 
   """
@@ -389,23 +391,45 @@ defmodule Localize.Plug.PutLocale do
   end
 
   @doc """
-  Attempts to resolve a locale from a hostname's top-level domain.
+  Infers a locale from a hostname's top-level domain.
 
-  Extracts the TLD, validates it as a territory code, and returns the best
-  matching locale for that territory.
+  A domain names a territory, not a language, so the language is inferred:
+  it is the territory's likely language in CLDR's likely subtags data. The
+  steps are:
 
-  Note what this can and cannot tell you. A TLD identifies a *territory*, and
-  the language is then inferred from it, so the result is only as good as that
-  inference: Belgium has three official languages, Switzerland four, Canada
-  two. Prefer `:host` below the sources that carry an actual language — the
-  path, a cookie, the session, `accept-language` — rather than above them.
+  1. The last label of the host is the top-level domain, in any case. No
+     other label is read: `fr.example.ca` is `.ca`, and `example.co.uk` is
+     `.uk`.
 
-  Generic top-level domains resolve to nothing, as do country-code domains
-  that are predominantly used generically. See the `:generic_tlds` option.
+  2. Only a two-letter ASCII country-code domain names a territory. A
+     generic domain (`.com`, `.app`), an internationalized country-code
+     domain (`.рф`, written `xn--p1ai`), a single-label host such as
+     `localhost`, an IP address and a host ending in a dot return `nil`. So
+     do the country-code domains listed in the `:generic_tlds` option.
 
-  Where a domain and a territory code disagree — `.uk` is the domain while
-  `GB` is the code — resolution relies on `Localize.validate_territory/1`
-  applying CLDR's territory aliases.
+  3. The domain is validated as a territory with
+     `Localize.validate_territory/1`, which applies CLDR's territory
+     aliases: `.uk` is `GB` and `.su` is `RU`. A two-letter domain that
+     names no territory returns `nil`.
+
+  4. The locale is the territory's likely language with the territory:
+     `example.au` is `en-AU`, `example.ch` `de-CH`, `example.tw` `zh-TW`,
+     `example.be` `nl-BE` and `example.br` `pt-BR`. It is a validated tag,
+     whether or not the application supports its language, and its
+     `matched_locale_id` is the configured locale whose data serves it.
+
+  The likely subtags data gives one language for each territory, so a
+  territory's other languages are never inferred: `.be` is Dutch, never
+  French or German; `.ch` German, never French or Italian; `.ca` English,
+  never French. Put the `:host` source of `Localize.Plug.PutLocale` after
+  the sources that carry a language the visitor chose — the path, the
+  session, `accept-language` — and use a `{Module, function}` source for a
+  site whose hosts name their language another way.
+
+  The `:host` source matches this locale against the supported locales, as
+  it does every other source, and yields nothing when it matches none: with
+  only `en`, `fr` and `de` supported, `example.be` and `example.br` yield
+  nothing and the next source is consulted.
 
   ### Arguments
 
@@ -427,13 +451,14 @@ defmodule Localize.Plug.PutLocale do
 
   * `{:error, reason}`, or
 
-  * `nil` when the host has a generic top-level domain, one that is not a territory, or `host` is not a string.
+  * `nil` when the host has no country-code top-level domain that names a
+    territory (steps 2 and 3 above), or `host` is not a string.
 
   ### Examples
 
-      iex> {:ok, locale} = Localize.Plug.PutLocale.locale_from_host("example.de")
-      iex> locale.territory
-      :DE
+      iex> {:ok, locale} = Localize.Plug.PutLocale.locale_from_host("example.au")
+      iex> locale.canonical_locale_id
+      "en-AU"
 
       # Generic, so no territory is inferred
       iex> Localize.Plug.PutLocale.locale_from_host("example.com")
@@ -470,8 +495,18 @@ defmodule Localize.Plug.PutLocale do
   # A country-code domain names its territory, unless no territory has the code.
   defp locale_from_tld(tld) do
     case Localize.validate_territory(tld) do
-      {:ok, territory} -> Localize.validate_locale("und-#{territory}")
+      {:ok, territory} -> territory_locale(territory)
       {:error, _not_a_territory} -> nil
+    end
+  end
+
+  # The territory's likely language, from CLDR's likely subtags, with the
+  # territory: `AU` is `en-AU` and `BE` is `nl-BE`, whether or not that
+  # language is supported. The script is left to the language and territory.
+  defp territory_locale(territory) do
+    with {:ok, undetermined} <- Localize.validate_locale({:und, nil, territory, []}),
+         {:ok, likely} <- Localize.LanguageTag.add_likely_subtags(undetermined) do
+      Localize.validate_locale({likely.language, nil, territory, []})
     end
   end
 
@@ -640,7 +675,7 @@ defmodule Localize.Plug.PutLocale do
 
   # The router, `Localize.Plug.AcceptLanguage` and this plug each store a tag
   # they validated, so a tag found here is trusted as it stands.
-  defp validate_locale_param(%Localize.LanguageTag{cldr_locale_id: id} = locale, _supported)
+  defp validate_locale_param(%Localize.LanguageTag{matched_locale_id: id} = locale, _supported)
        when not is_nil(id) do
     {:ok, locale}
   end
@@ -677,7 +712,7 @@ defmodule Localize.Plug.PutLocale do
   # session holds, which is read on every request with no locale in its
   # URL. Any other tag is scored against the locale it resolved to, which
   # takes about 15 microseconds.
-  defp supported_match(%Localize.LanguageTag{cldr_locale_id: locale_id} = tag) do
+  defp supported_match(%Localize.LanguageTag{matched_locale_id: locale_id} = tag) do
     if resolved_locale?(tag, Localize.validate_locale(locale_id)) do
       {:ok, tag}
     else

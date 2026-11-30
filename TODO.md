@@ -6,18 +6,6 @@ Work planned for `localize_web`. Design documents, when a task needs one, live u
 
 * [ ] **Warn when two Gettext locales collapse into one locale id** — `de` and `de_CH` both resolve to `de-CH` when only `de-CH` is supported, so they share one route tag and the routes and helpers can translate with different Gettext locales. `Localize.Routes.locales_from_gettext/1` should warn at compile time when a backend's locales collapse. Raised in #27.
 
-## Blocked
-
-* [ ] **Stop handling locales as text** — rule 13: `Routes` lower-cases the locale id, language and territory for `#{locale}`/`#{language}`/`#{territory}` segments (`routes.ex` 1107–1113, 1172–1180), `Prefix` lower-cases the canonical id for the URL prefix (`prefix.ex` 710), and `PutLocale.locale_from_host/2` builds `"und-#{territory}"`. Both functions are in localize `main` (uncommitted, 2026-11-29): `prefix.ex` written/1 becomes `Localize.LanguageTag.url_segment(tag)`, the segments `url_segment(locale, :matched_locale_id | :language | :territory)` (each returns `{:ok, segment} | {:error, exception}`), and `locale_from_host` `Localize.validate_locale({:und, nil, territory, []})`. Blocked on `localize ~> 1.12`. Landed: `AcceptLanguage.tokenize/1` no longer lower-cases, helper names are stripped by the route's recorded Gettext locale, and the TLD is no longer upper-cased.
-
-* [ ] **Rename `cldr_locale_id` for localize 1.12** — localize `main` (`112f44d4`) renames the tag field to `matched_locale_id` (the configured locale serving data) and adds `resolved_locale_id` (the locale itself); `LanguageTag.new/1` leaves `matched_locale_id` nil. Each of 43 uses in `lib` (10 files), 96 in `test` and 3 in guides is renamed by reading the site; `test/support/router.ex` reads it from `new!/1` and no longer compiles. Also compare `AcceptLanguage`'s `presented_locale/2` languages with `LanguageTag.requested_subtags/1` (a validated `und` holds `:en`); route `#{language}`/`#{territory}` segments stay maximized, as documented (`en` → `us`). Blocked on `localize ~> 1.12`.
-
-* [ ] **Sort names by tailorings that touch accented letters** — the HTML helpers sort with `Collation.Options.from_locale/1` and `sort_key/2`, whose struct does not force normalization under a tailoring, so Swedish puts å before z and `de-u-co-phonebk` puts Oman before Österreich (wrong on hex 1.11.0 too). Fixed in localize `main` (uncommitted, 2026-11-29: `from_locale/1` now shares the `:locale` path), checked here; no change needed, then add Swedish and phonebook cases to `test/html/collation_order_test.exs`. Blocked on `localize ~> 1.12`.
-
-* [ ] **Name a switcher's language in itself when it is not a supported locale** — `LanguageSwitcher` names `fa` "Persian" where `fa` is not in Localize's `:supported_locales`. Fixed in localize `main` (`88e46738`, no switcher change needed: `fa` loaded is named "فارسی"); blocked on `localize ~> 1.12`, then bump the requirement, test it, and document loading each listed language once with `Localize.Locale.load_and_store/1`. Mishka gap 30.
-
-* [ ] **Set the Gettext locale without a catalogue** — `gettext_locale: :always` on `PutLocale`, `put_locale_from_session/2` and `Live.LocalePrefix` is written, with tests. Blocked on `localize ~> 1.12`, which carries the `gettext_locale_id/2` threshold fix (`ja` matched `de` at distance 80); passes against localize `main`. Mishka gap 25.
-
 ## Deferred
 
 * [ ] **Call PutLocale's site lookups with a request** — `PutLocale` calls `:supported`, `:default` and `:from` functions with `(conn, options)` while `LocalePrefix` calls its functions with a `Localize.Routes.Request`, so a site writes each lookup twice. Decided 2026-11-29 for 2.0: call them with a `Request`; `{Module, function}` sources keep the `conn`. Until then the guides show the `Request.from_conn/1` adapter. Mishka gap 28.
@@ -25,6 +13,16 @@ Work planned for `localize_web`. Design documents, when a task needs one, live u
 * [ ] **Store only a chosen locale by default** — `Localize.Plug.PutSession` stores a locale from any source unless given `:from`, so an application gets the first-visit cookie until it opts out. Parked for 2.0: the new default breaks a LiveView in a live session that has not been given `Localize.Plug.live_session_locale/1`.
 
 ## Done
+
+* [x] **Move to localize 1.12** — `{:localize, "~> 1.12"}`; tags are read by `matched_locale_id`, and a request naming no language is presented in the served language with its territory (`und-AU` → `en-AU`). 2026-11-29.
+
+* [x] **Stop handling locales as text** — rule 13: prefixes and route segments are written with `LanguageTag.url_segment/2`, the TLD locale is built from subtags, ranges are kept as written and helper names stripped by Gettext locale. 2026-11-29.
+
+* [x] **Sort names by tailorings that touch accented letters** — fixed by localize 1.12's `Options.from_locale/1`; a phonebook German case is tested (Swedish is not a test locale). 2026-11-29.
+
+* [x] **Name a switcher's language in itself when it is not a supported locale** — localize 1.12 names a loaded `fa` "فارسی"; tested, and loading each listed language with `load_and_store/1` documented. Mishka gap 30. 2026-11-29.
+
+* [x] **Set the Gettext locale without a catalogue** — `gettext_locale: :always`, passing on localize 1.12's `gettext_locale_id/2` threshold fix. Mishka gap 25. 2026-11-29.
 
 * [x] **Build structs with their constructors, not literals** — rule 15: `struct!/2` and `exception/1` in `lib`, `Plug.Test.conn/2` and `struct!/2` in doctests and tests; `Request.from_conn/1`'s doctest now runs. 2026-11-29.
 

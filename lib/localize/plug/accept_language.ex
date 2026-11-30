@@ -67,7 +67,7 @@ defmodule Localize.Plug.AcceptLanguage do
   ### Examples
 
       iex> options = Localize.Plug.AcceptLanguage.init([])
-      iex> Localize.Plug.AcceptLanguage.best_match("fr, en;q=0.5", options).cldr_locale_id
+      iex> Localize.Plug.AcceptLanguage.best_match("fr, en;q=0.5", options).matched_locale_id
       :fr
 
   """
@@ -121,7 +121,7 @@ defmodule Localize.Plug.AcceptLanguage do
       ...>   Plug.Test.conn(:get, "/")
       ...>   |> Plug.Conn.put_req_header("accept-language", "fr, en;q=0.5")
       ...>   |> Localize.Plug.AcceptLanguage.call(Localize.Plug.AcceptLanguage.init([]))
-      iex> Localize.Plug.AcceptLanguage.get_locale(conn).cldr_locale_id
+      iex> Localize.Plug.AcceptLanguage.get_locale(conn).matched_locale_id
       :fr
 
   """

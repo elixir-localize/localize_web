@@ -13,7 +13,7 @@ defmodule Localize.Plug.RouterTest do
 
       locale = conn.private[:localize_locale]
       assert %Localize.LanguageTag{} = locale
-      assert locale.cldr_locale_id == :en
+      assert locale.matched_locale_id == :en
       assert locale.language == :en
     end
 
@@ -23,7 +23,7 @@ defmodule Localize.Plug.RouterTest do
 
       locale = conn.private[:localize_locale]
       assert %Localize.LanguageTag{} = locale
-      assert locale.cldr_locale_id == :de
+      assert locale.matched_locale_id == :de
       assert locale.language == :de
     end
 
@@ -33,7 +33,7 @@ defmodule Localize.Plug.RouterTest do
 
       locale = conn.private[:localize_locale]
       assert %Localize.LanguageTag{} = locale
-      assert locale.cldr_locale_id == :fr
+      assert locale.matched_locale_id == :fr
       assert locale.language == :fr
     end
   end
@@ -50,7 +50,7 @@ defmodule Localize.Plug.RouterTest do
       locale = conn.private[:localize_locale]
       assert %Localize.LanguageTag{} = locale
       # MyPlugRouter has from: [:path, :query, :route], so path wins
-      assert locale.cldr_locale_id == :en
+      assert locale.matched_locale_id == :en
     end
   end
 
@@ -65,7 +65,7 @@ defmodule Localize.Plug.RouterTest do
 
       locale = conn.private[:localize_locale]
       assert %Localize.LanguageTag{} = locale
-      assert locale.cldr_locale_id == :fr
+      assert locale.matched_locale_id == :fr
       assert locale.language == :fr
     end
   end
@@ -81,7 +81,7 @@ defmodule Localize.Plug.RouterTest do
 
       locale = conn.private[:localize_locale]
       assert %Localize.LanguageTag{} = locale
-      assert locale.cldr_locale_id == :de
+      assert locale.matched_locale_id == :de
 
       session_value = get_session(conn, PutLocale.session_key())
       assert session_value != nil

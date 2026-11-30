@@ -22,7 +22,7 @@ defmodule PathFor.Test do
     test "does not mutate the process locale" do
       Localize.put_locale(:en)
       _ = path_for(:fr, "/users")
-      assert Localize.get_locale().cldr_locale_id == :en
+      assert Localize.get_locale().matched_locale_id == :en
     end
 
     test "supports a runtime locale expression" do
@@ -86,8 +86,8 @@ defmodule PathFor.Test do
       {:ok, fr} = Localize.validate_locale(:fr)
       {:ok, de} = Localize.validate_locale(:de)
 
-      assert Localize.Routes.route_locale(:de, [fr, de]).cldr_locale_id == :de
-      assert Localize.Routes.route_locale("fr-CH", [fr, de]).cldr_locale_id == :fr
+      assert Localize.Routes.route_locale(:de, [fr, de]).matched_locale_id == :de
+      assert Localize.Routes.route_locale("fr-CH", [fr, de]).matched_locale_id == :fr
     end
 
     test "renders multiple locales in one template-style pass" do

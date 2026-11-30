@@ -257,7 +257,7 @@ defmodule Localize.Routes do
     gettext_backend = Module.get_attribute(__CALLER__.module, :_gettext_backend)
 
     # `localize/2` takes the locale ids a router names, as it is written.
-    locale_ids = gettext_backend |> locales_from_gettext() |> Enum.map(& &1.cldr_locale_id)
+    locale_ids = gettext_backend |> locales_from_gettext() |> Enum.map(& &1.matched_locale_id)
 
     quote location: :keep do
       require unquote(gettext_backend)
@@ -465,7 +465,7 @@ defmodule Localize.Routes do
           match?({:ok, _}, Localize.Locale.gettext_locale_id(locale, gettext_backend)) do
         # The session's name and its `localize` blocks take the locale id,
         # as a router writes it.
-        locale_id = locale.cldr_locale_id
+        locale_id = locale.matched_locale_id
         session_locale = Localize.LanguageTag.to_string(locale)
 
         session =
@@ -1014,13 +1014,13 @@ defmodule Localize.Routes do
     |> Gettext.known_locales()
     |> Enum.map(&Localize.validate_locale/1)
     |> Enum.filter(fn
-      {:ok, %{cldr_locale_id: id}} when id not in @meta_locales -> true
+      {:ok, %{matched_locale_id: id}} when id not in @meta_locales -> true
       _ -> false
     end)
     # Warning: if two Gettext locales ("de", "de_CH") resolve to one locale id
     # ("de-CH"), they share one route tag. A `localize [:de]` route then
     # translates with "de", while its helpers and `~q` use "de_CH".
-    |> Enum.map(fn {:ok, locale} -> locale.cldr_locale_id end)
+    |> Enum.map(fn {:ok, locale} -> locale.matched_locale_id end)
     |> Enum.uniq()
     |> Enum.map(&Localize.validate_locale/1)
     |> Enum.map(fn {:ok, locale} -> locale end)
@@ -1042,7 +1042,7 @@ defmodule Localize.Routes do
   #
   # `route_locales` are the tags of the locales that have routes, in Gettext
   # order, as `locales_from_gettext/1` gives them to the generated code.
-  def route_locale(%Localize.LanguageTag{cldr_locale_id: id} = locale, route_locales)
+  def route_locale(%Localize.LanguageTag{matched_locale_id: id} = locale, route_locales)
       when not is_nil(id) do
     if routed?(id, route_locales), do: locale, else: fallback_route_locale(route_locales)
   end
@@ -1058,14 +1058,14 @@ defmodule Localize.Routes do
     default = Localize.default_locale()
 
     cond do
-      routed?(default.cldr_locale_id, route_locales) -> default
+      routed?(default.matched_locale_id, route_locales) -> default
       route_locales != [] -> hd(route_locales)
       true -> default
     end
   end
 
   defp routed?(locale_id, route_locales) do
-    Enum.any?(route_locales, &(&1.cldr_locale_id == locale_id))
+    Enum.any?(route_locales, &(&1.matched_locale_id == locale_id))
   end
 
   @doc false
@@ -1103,14 +1103,27 @@ defmodule Localize.Routes do
     end)
   end
 
-  defp interpolated_value(:locale, locale),
-    do: locale.cldr_locale_id |> to_string() |> String.downcase()
+  # A route is compiled for each of the router's locales, each one a
+  # validated tag, so a segment that cannot be written is a compile error.
+  defp interpolated_value(:locale, locale) do
+    url_segment!(locale, :matched_locale_id)
+  end
 
-  defp interpolated_value(:language, locale),
-    do: locale.language |> to_string() |> String.downcase()
+  defp interpolated_value(part, locale) when part in [:language, :territory] do
+    url_segment!(locale, part)
+  end
 
-  defp interpolated_value(:territory, locale),
-    do: locale.territory |> to_string() |> String.downcase()
+  defp url_segment!(locale, part) do
+    case Localize.LanguageTag.url_segment(locale, part) do
+      {:ok, segment} ->
+        segment
+
+      {:error, exception} ->
+        raise ArgumentError,
+              "cannot write the #{inspect(part)} of #{inspect(locale)} as a route segment: " <>
+                Exception.message(exception)
+    end
+  end
 
   # Folds adjacent literal segments into one binary, leaving genuine
   # runtime interpolations untouched. Once a locale token has been
@@ -1169,15 +1182,15 @@ defmodule Localize.Routes do
   defp translate_segment_part("", _locale, _gettext_locale, _backend), do: ""
 
   defp translate_segment_part(":locale", locale, _gettext_locale, _backend) do
-    to_string(locale.cldr_locale_id) |> String.downcase()
+    url_segment!(locale, :matched_locale_id)
   end
 
   defp translate_segment_part(":territory", locale, _gettext_locale, _backend) do
-    to_string(locale.territory) |> String.downcase()
+    url_segment!(locale, :territory)
   end
 
   defp translate_segment_part(":language", locale, _gettext_locale, _backend) do
-    to_string(locale.language) |> String.downcase()
+    url_segment!(locale, :language)
   end
 
   defp translate_segment_part(part, _locale, gettext_locale, gettext_backend) do
@@ -1345,7 +1358,7 @@ defmodule Localize.Routes do
   end
 
   defp restrict_to_locale({:localize, meta, [locales, [do: _] = block]}, locale_id) do
-    if locale_id in cldr_locale_ids(locales) do
+    if locale_id in matched_locale_ids(locales) do
       {:localize, meta, [[locale_id], block]}
     end
   end
@@ -1372,9 +1385,9 @@ defmodule Localize.Routes do
 
   defp restrict_to_locale(other, _locale_id), do: other
 
-  defp cldr_locale_ids(locales) do
+  defp matched_locale_ids(locales) do
     for locale <- List.wrap(locales),
-        {:ok, %{cldr_locale_id: locale_id}} <- [Localize.validate_locale(locale)] do
+        {:ok, %{matched_locale_id: locale_id}} <- [Localize.validate_locale(locale)] do
       locale_id
     end
   end

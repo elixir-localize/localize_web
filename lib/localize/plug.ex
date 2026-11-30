@@ -127,7 +127,7 @@ defmodule Localize.Plug do
     require Logger
 
     Logger.warning(
-      "Localize.Plug.put_locale_from_session/2: locale #{inspect(locale.cldr_locale_id)} " <>
+      "Localize.Plug.put_locale_from_session/2: locale #{inspect(locale.matched_locale_id)} " <>
         "does not have a matching Gettext locale for backend #{inspect(gettext_backend)}. " <>
         "No Gettext locale has been set. Give gettext_locale: :always to set it regardless."
     )

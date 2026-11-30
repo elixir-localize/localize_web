@@ -22,7 +22,7 @@ defmodule Localize.Plug.LiveSessionLocaleTest do
 
     session = Localize.Plug.live_session_locale(conn)
 
-    assert {:ok, %Localize.LanguageTag{cldr_locale_id: :de}} =
+    assert {:ok, %Localize.LanguageTag{matched_locale_id: :de}} =
              Localize.Plug.put_locale_from_session(session)
   end
 
@@ -35,7 +35,7 @@ defmodule Localize.Plug.LiveSessionLocaleTest do
     session = Localize.Plug.live_session_locale(conn)
     assert session == %{"admin_locale" => "de"}
 
-    assert {:ok, %Localize.LanguageTag{cldr_locale_id: :de}} =
+    assert {:ok, %Localize.LanguageTag{matched_locale_id: :de}} =
              Localize.Plug.put_locale_from_session(session, session_key: "admin_locale")
 
     assert {:error, %Localize.Plug.NoSessionLocaleError{}} =

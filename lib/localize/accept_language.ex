@@ -110,7 +110,10 @@ defmodule Localize.AcceptLanguage do
     validate the entries with `Localize.validate_locale/1` and compare
     their tags with the one returned.
     The default is the locales configured for Localize, and the locale
-    returned is then the one the header asked for.
+    returned is then the one the header asked for, unless the match
+    crossed languages (`gsw-CH` served by `de` returns `de`) or the tag
+    named no language, when it is the served language with the script
+    and territory asked for (`und-AU` returns `en-AU`).
 
   ### Returns
 
@@ -125,7 +128,7 @@ defmodule Localize.AcceptLanguage do
       :en
 
       iex> {:ok, locale} = Localize.AcceptLanguage.best_match("de-CH,fr;q=0.8", supported: ["en", "fr"])
-      iex> locale.cldr_locale_id
+      iex> locale.matched_locale_id
       :fr
 
   """
@@ -206,7 +209,7 @@ defmodule Localize.AcceptLanguage do
          {:ok, locale_id, _distance} <-
            Localize.LanguageTag.best_match(
              requested,
-             [requested.cldr_locale_id],
+             [requested.matched_locale_id],
              Localize.LanguageTag.default_distance()
            ),
          {:ok, served} <- Localize.validate_locale(locale_id) do
@@ -248,7 +251,7 @@ defmodule Localize.AcceptLanguage do
   end
 
   # An entry that is already a validated tag is returned as it stands.
-  defp served_locale(%Localize.LanguageTag{cldr_locale_id: locale_id} = locale)
+  defp served_locale(%Localize.LanguageTag{matched_locale_id: locale_id} = locale)
        when not is_nil(locale_id) do
     {:ok, locale}
   end
@@ -259,12 +262,31 @@ defmodule Localize.AcceptLanguage do
 
   # The request as asked for, `en-US` served by `en`, unless the match
   # crossed languages, `gsw-CH` served by `de`, when the served locale is
-  # presented so that its language is the one the page is in.
-  defp presented_locale(requested, served) do
-    if served.language == requested.language do
-      requested
-    else
-      served
+  # presented so that its language is the one the page is in. The language
+  # compared is the one requested, not the maximized one. A request that
+  # names no language, such as `und-AU` from an `.au` host, is presented in
+  # the served language with the script and territory it asked for: `en-AU`.
+  defp presented_locale(requested, %Localize.LanguageTag{language: served_language} = served) do
+    case Localize.LanguageTag.requested_subtags(requested) do
+      {:ok, {^served_language, _script, _territory, _variants}} ->
+        requested
+
+      {:ok, {:und, script, territory, variants}} ->
+        regional_locale(served, {served_language, script, territory, variants})
+
+      _other ->
+        served
+    end
+  end
+
+  defp regional_locale(served, {_language, nil, nil, []}) do
+    served
+  end
+
+  defp regional_locale(served, subtags) do
+    case Localize.validate_locale(subtags) do
+      {:ok, regional} -> regional
+      {:error, _exception} -> served
     end
   end
 

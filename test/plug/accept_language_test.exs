@@ -38,7 +38,7 @@ defmodule Localize.Plug.AcceptLanguageTest do
       locale = conn.private[:localize_locale]
       assert %Localize.LanguageTag{} = locale
       assert locale.language == :en
-      assert locale.cldr_locale_id == :en
+      assert locale.matched_locale_id == :en
     end
 
     test "sets locale from complex accept-language header" do
@@ -197,23 +197,23 @@ defmodule Localize.Plug.AcceptLanguageTest do
     test "matches the header against a list" do
       locale = matched(conn(:get, "/"), "de-CH,fr;q=0.8", supported: ["en", "fr"])
 
-      assert locale.cldr_locale_id == :fr
+      assert locale.matched_locale_id == :fr
     end
 
     test "matches the header against the list a function returns for the request" do
       supported = {__MODULE__, :supported_for_host}
 
-      assert matched(conn(:get, "http://example.de/"), "de-CH,fr;q=0.8", supported: supported).cldr_locale_id ==
+      assert matched(conn(:get, "http://example.de/"), "de-CH,fr;q=0.8", supported: supported).matched_locale_id ==
                :de
 
-      assert matched(conn(:get, "http://example.fr/"), "de-CH,fr;q=0.8", supported: supported).cldr_locale_id ==
+      assert matched(conn(:get, "http://example.fr/"), "de-CH,fr;q=0.8", supported: supported).matched_locale_id ==
                :fr
     end
 
     test "passes the extra arguments of a {Module, function, args} tuple" do
       supported = {__MODULE__, :supported_with_args, [["ja"]]}
 
-      assert matched(conn(:get, "/"), "ja-JP,en;q=0.5", supported: supported).cldr_locale_id ==
+      assert matched(conn(:get, "/"), "ja-JP,en;q=0.5", supported: supported).matched_locale_id ==
                :ja
     end
 
@@ -234,7 +234,7 @@ defmodule Localize.Plug.AcceptLanguageTest do
     test "best_match/2 takes the list in its options map" do
       locale = AcceptLanguage.best_match("de-CH,fr;q=0.8", %{log_level: nil, supported: ["fr"]})
 
-      assert locale.cldr_locale_id == :fr
+      assert locale.matched_locale_id == :fr
     end
   end
 

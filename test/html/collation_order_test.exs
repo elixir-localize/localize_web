@@ -18,6 +18,17 @@ defmodule Localize.HTML.CollationOrderTest do
              [:EG, :AL, :AT, :PA, :ZW]
   end
 
+  test "territories in a collation the locale names" do
+    # Phonebook German sorts Ö as Oe: Österreich before Oman, where
+    # standard German puts Oman first.
+    options = [territories: [:OM, :AT]]
+
+    assert values(HTML.Territory.territory_options([{:locale, :de} | options])) == [:OM, :AT]
+
+    assert values(HTML.Territory.territory_options([{:locale, "de-u-co-phonebk"} | options])) ==
+             [:AT, :OM]
+  end
+
   test "currencies" do
     # dollar des États-Unis, euro, rand, sucre équatorien, unité de compte européenne.
     assert values(

@@ -275,27 +275,37 @@ defmodule Localize.AcceptLanguageTest do
 
     test "skips unsupported Romanian and matches en-us" do
       {:ok, locale} = AcceptLanguage.best_match("ro-RO,ro;q=0.8,en-us;q=0.6,en-gb;q=0.4,en;q=0.2")
-      assert %{language: :en, territory: :US, cldr_locale_id: :en} = locale
+      assert %{language: :en, territory: :US, matched_locale_id: :en} = locale
     end
 
     test "skips unsupported Polish and matches de-DE" do
       {:ok, locale} = AcceptLanguage.best_match("pl,de-DE;q=0.9,de;q=0.8,en;q=0.7")
-      assert %{language: :de, territory: :DE, cldr_locale_id: :de} = locale
+      assert %{language: :de, territory: :DE, matched_locale_id: :de} = locale
     end
 
     test "skips unsupported es-419 and es and matches en" do
       {:ok, locale} = AcceptLanguage.best_match("es-419,es;q=0.9,en;q=0.8")
-      assert %{language: :en, cldr_locale_id: :en} = locale
+      assert %{language: :en, matched_locale_id: :en} = locale
     end
 
     test "skips unsupported es-ES and matches fr-CH to fr" do
       {:ok, locale} = AcceptLanguage.best_match("es-ES,fr-CH;q=0.9,en;q=0.8")
-      assert %{language: :fr, territory: :CH, cldr_locale_id: :fr} = locale
+      assert %{language: :fr, territory: :CH, matched_locale_id: :fr} = locale
     end
 
     test "returns the supported locale when CLDR matches gsw-CH to de" do
       {:ok, locale} = AcceptLanguage.best_match("gsw-CH,fr;q=0.9")
-      assert %{language: :de, cldr_locale_id: :de} = locale
+      assert %{language: :de, matched_locale_id: :de} = locale
+    end
+
+    test "presents a request that names no language in the served language and its territory" do
+      {:ok, australian} = Localize.validate_locale("en-AU")
+      {:ok, french} = Localize.validate_locale("fr-FR")
+      assert AcceptLanguage.best_match("und-AU") == {:ok, australian}
+      assert AcceptLanguage.best_match("und-FR") == {:ok, french}
+
+      assert {:ok, %{canonical_locale_id: "en-AU", matched_locale_id: :en}} =
+               AcceptLanguage.best_match("und-AU")
     end
 
     test "returns an error when pt-BR and ko match no supported locale" do
@@ -317,7 +327,7 @@ defmodule Localize.AcceptLanguageTest do
       header = "es-ES,es;q=0.9,en-US;q=0.8,en;q=0.7,es-MX;q=0.6"
 
       {:ok, locale} = AcceptLanguage.best_match(header)
-      assert %{language: :en, territory: :US, cldr_locale_id: :en} = locale
+      assert %{language: :en, territory: :US, matched_locale_id: :en} = locale
     end
 
     test "handles empty string" do
@@ -365,12 +375,12 @@ defmodule Localize.AcceptLanguageTest do
     end
 
     test "passes over a tag that matches no entry for the next tag" do
-      assert {:ok, %Localize.LanguageTag{cldr_locale_id: :fr}} =
+      assert {:ok, %Localize.LanguageTag{matched_locale_id: :fr}} =
                AcceptLanguage.best_match("de-CH,fr;q=0.8", supported: ["en", "fr"])
     end
 
     test "matches across a close language, as CLDR does" do
-      assert {:ok, %Localize.LanguageTag{cldr_locale_id: :de}} =
+      assert {:ok, %Localize.LanguageTag{matched_locale_id: :de}} =
                AcceptLanguage.best_match("gsw", supported: ["en", "de"])
     end
 
@@ -392,7 +402,7 @@ defmodule Localize.AcceptLanguageTest do
                header
       end
 
-      assert {:ok, %Localize.LanguageTag{cldr_locale_id: :en}} =
+      assert {:ok, %Localize.LanguageTag{matched_locale_id: :en}} =
                AcceptLanguage.best_match("zh-TW,en;q=0.5", supported: ["zh-Hans", "en"])
     end
 
@@ -413,19 +423,20 @@ defmodule Localize.AcceptLanguageTest do
 
       assert {:error, _no_match} = AcceptLanguage.supported_match(root, ["en", "fr"])
 
-      assert {:ok, %Localize.LanguageTag{cldr_locale_id: :und}} =
+      assert {:ok, %Localize.LanguageTag{matched_locale_id: :und}} =
                AcceptLanguage.supported_match(root, nil)
     end
 
     test "matches only the entries, not every configured locale" do
-      assert {:ok, %Localize.LanguageTag{cldr_locale_id: :fr}} = AcceptLanguage.best_match("fr")
+      assert {:ok, %Localize.LanguageTag{matched_locale_id: :fr}} =
+               AcceptLanguage.best_match("fr")
 
       assert {:error, %Localize.UnknownLocaleError{}} =
                AcceptLanguage.best_match("fr", supported: ["en", "de"])
     end
 
     test "matches the root locale only when the list holds it" do
-      assert {:ok, %Localize.LanguageTag{cldr_locale_id: :und}} =
+      assert {:ok, %Localize.LanguageTag{matched_locale_id: :und}} =
                AcceptLanguage.best_match("und", supported: ["en", "und"])
     end
 
@@ -434,7 +445,7 @@ defmodule Localize.AcceptLanguageTest do
 
       assert {:ok, ^german} = AcceptLanguage.best_match("de-AT", supported: [:fr, german])
 
-      assert {:ok, %Localize.LanguageTag{cldr_locale_id: :fr}} =
+      assert {:ok, %Localize.LanguageTag{matched_locale_id: :fr}} =
                AcceptLanguage.best_match("fr-CA", supported: [:fr, german])
     end
 
@@ -462,7 +473,7 @@ defmodule Localize.AcceptLanguageTest do
     end
 
     test "skips an entry that is not a locale" do
-      assert {:ok, %Localize.LanguageTag{cldr_locale_id: :fr}} =
+      assert {:ok, %Localize.LanguageTag{matched_locale_id: :fr}} =
                AcceptLanguage.best_match("fr", supported: ["!!!", "", nil, 1, "fr"])
     end
   end
