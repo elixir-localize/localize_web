@@ -19,7 +19,9 @@ end
 ```elixir
 # lib/my_app_web/gettext.ex
 defmodule MyAppWeb.Gettext do
-  use Gettext.Backend, otp_app: :my_app
+  use Gettext.Backend,
+    otp_app: :my_app,
+    interpolation: Localize.Gettext.Interpolation
 end
 ```
 
@@ -93,6 +95,12 @@ Each `msgid` is a single path segment (the text between `/` characters in the ro
 * `/seiten/:page` (German)
 
 If a translation is empty or missing for a given segment, the original English segment is used for that locale.
+
+### One Gettext locale for each locale
+
+Each Gettext locale is validated with `Localize.validate_locale/1`, and its routes belong to the locale it resolves to. Two Gettext locales can resolve to the same locale: with `it-CH` supported and `it` not, both `it` and `it_CH` resolve to `it-CH`. They then share the one set of `it-CH` routes, translated with `it_CH`, the Gettext locale `Localize.Locale.gettext_locale_id/2` picks for `it-CH`. A visitor whose locale is `it` or `it-IT` renders the page with the `it` catalogue, but links with `it_CH`, so the `it` route translations are never used.
+
+`use Localize.Routes` warns at compile time when a backend's Gettext locales collapse like this. Support a locale for each of them, or remove all but one from the backend.
 
 ## Interpolating Locale Data into Paths
 

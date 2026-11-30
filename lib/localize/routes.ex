@@ -113,6 +113,7 @@ defmodule Localize.Routes do
 
     Module.put_attribute(caller, :_helpers?, helpers?)
     Module.put_attribute(caller, :_gettext_backend, gettext_backend)
+    warn_collapsed_gettext_locales(gettext_backend, __CALLER__)
 
     quote location: :keep do
       require Gettext.Macros
@@ -1017,9 +1018,8 @@ defmodule Localize.Routes do
       {:ok, %{matched_locale_id: id}} when id not in @meta_locales -> true
       _ -> false
     end)
-    # Warning: if two Gettext locales ("de", "de_CH") resolve to one locale id
-    # ("de-CH"), they share one route tag. A `localize [:de]` route then
-    # translates with "de", while its helpers and `~q` use "de_CH".
+    # Two Gettext locales ("it", "it_CH") that resolve to one locale id
+    # ("it-CH") share its one route tag; `__using__/1` warns of them.
     |> Enum.map(fn {:ok, locale} -> locale.matched_locale_id end)
     |> Enum.uniq()
     |> Enum.map(&Localize.validate_locale/1)
@@ -1347,6 +1347,54 @@ defmodule Localize.Routes do
         "locale of the page it started from. Define it in localize_live_session/3.",
       Macro.Env.stacktrace(env)
     )
+  end
+
+  # Gettext locales that resolve to one locale id ("it" and "it_CH" to
+  # "it-CH" when only "it-CH" is supported) share that locale's routes,
+  # which are translated with the Gettext locale `gettext_locale_id/2`
+  # picks for it. A visitor whose locale matches another of them ("it",
+  # "it-IT") renders with that one instead. Warned once per router.
+  defp warn_collapsed_gettext_locales(gettext_backend, env) do
+    for {locale_id, [_, _ | _] = gettext_locales} <- gettext_locales_by_id(gettext_backend) do
+      IO.warn(
+        collapsed_gettext_locales_warning(gettext_backend, locale_id, gettext_locales),
+        Macro.Env.stacktrace(env)
+      )
+    end
+
+    :ok
+  end
+
+  # The backend's Gettext locales grouped by the locale id each resolves
+  # to, in the backend's order. Locales that name no language are left
+  # out, as `locales_from_gettext/1` leaves them out.
+  defp gettext_locales_by_id(gettext_backend) do
+    gettext_backend
+    |> Gettext.known_locales()
+    |> Enum.flat_map(fn gettext_locale ->
+      case Localize.validate_locale(gettext_locale) do
+        {:ok, %{matched_locale_id: id}} when id not in @meta_locales -> [{id, gettext_locale}]
+        _other -> []
+      end
+    end)
+    |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+  end
+
+  defp collapsed_gettext_locales_warning(gettext_backend, locale_id, gettext_locales) do
+    route_gettext_locale = route_gettext_locale(gettext_backend, locale_id)
+
+    "Gettext locales #{inspect(gettext_locales)} of #{inspect(gettext_backend)} all resolve " <>
+      "to the locale #{inspect(locale_id)}, so they share its routes, which are translated " <>
+      "with #{inspect(route_gettext_locale)}. A request whose locale matches another of them " <>
+      "renders its page with that Gettext locale but links with #{inspect(route_gettext_locale)}. " <>
+      "Support a locale for each of them, or remove all but one from the backend."
+  end
+
+  defp route_gettext_locale(gettext_backend, locale_id) do
+    with {:ok, locale} <- Localize.validate_locale(locale_id),
+         {:ok, gettext_locale} <- Localize.Locale.gettext_locale_id(locale, gettext_backend) do
+      gettext_locale
+    end
   end
 
   # Rewrites the routes of a `localize_live_session/3` block for one

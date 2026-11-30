@@ -1,0 +1,6 @@
+msgid ""
+msgstr ""
+"Language: it_CH\n"
+
+msgid "pages"
+msgstr "pages_it_ch"

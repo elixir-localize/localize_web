@@ -16,6 +16,8 @@ All notable changes to this project will be documented in this file. This projec
 
 * `Localize.HTML.LanguageSwitcher.links/2` and `language_switcher/1` take a list, which keeps its order, of `{locale, url}` pairs or maps whose other keys come back in each entry's new `:data`.
 
+* `use Localize.Routes` warns at compile time when two of the backend's Gettext locales resolve to one locale (`it` and `it_CH` to `it-CH`), which share its routes, translated with one of them.
+
 ### Changed
 
 * Requires Localize 1.12, and reads a locale's configured locale from its `matched_locale_id`, Localize's new name for `cldr_locale_id`.

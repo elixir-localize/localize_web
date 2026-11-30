@@ -2,10 +2,6 @@
 
 Work planned for `localize_web`. Design documents, when a task needs one, live under `plans/`; shipped changes are described in the [CHANGELOG](CHANGELOG.md).
 
-## Open
-
-* [ ] **Warn when two Gettext locales collapse into one locale id** — `de` and `de_CH` both resolve to `de-CH` when only `de-CH` is supported, so they share one route tag and the routes and helpers can translate with different Gettext locales. `Localize.Routes.locales_from_gettext/1` should warn at compile time when a backend's locales collapse. Raised in #27.
-
 ## Deferred
 
 * [ ] **Call PutLocale's site lookups with a request** — `PutLocale` calls `:supported`, `:default` and `:from` functions with `(conn, options)` while `LocalePrefix` calls its functions with a `Localize.Routes.Request`, so a site writes each lookup twice. Decided 2026-11-29 for 2.0: call them with a `Request`; `{Module, function}` sources keep the `conn`. Until then the guides show the `Request.from_conn/1` adapter. Mishka gap 28.
@@ -13,6 +9,8 @@ Work planned for `localize_web`. Design documents, when a task needs one, live u
 * [ ] **Store only a chosen locale by default** — `Localize.Plug.PutSession` stores a locale from any source unless given `:from`, so an application gets the first-visit cookie until it opts out. Parked for 2.0: the new default breaks a LiveView in a live session that has not been given `Localize.Plug.live_session_locale/1`.
 
 ## Done
+
+* [x] **Warn when two Gettext locales collapse into one locale id** — `use Localize.Routes` warns once per router, naming the Gettext locales, the locale and the Gettext locale its routes use. 2026-12-01, unreleased (1.7.0). Raised in #27.
 
 * [x] **Move to localize 1.12** — `{:localize, "~> 1.12"}`; tags are read by `matched_locale_id`, and a request naming no language is presented in the served language with its territory (`und-AU` → `en-AU`). 2026-11-29.
 
