@@ -52,7 +52,7 @@ defmodule Localize.HTML.Document do
   def attributes(locale \\ Localize.get_locale()) do
     with {:ok, tag} <- Localize.validate_locale(locale),
          {:ok, direction} <- Localize.Locale.direction(tag) do
-      {:ok, [lang: to_string(tag.canonical_locale_id), dir: Atom.to_string(direction)]}
+      {:ok, [lang: Localize.LanguageTag.to_string(tag), dir: Atom.to_string(direction)]}
     end
   end
 

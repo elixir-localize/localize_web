@@ -2,11 +2,17 @@ defmodule Localize.Routes.LocalizedHelpers do
   @moduledoc """
   Generates a module that implements localized route helpers.
 
-  At compile time, this module introspects the Phoenix-generated helpers module and creates wrapper functions that dispatch to the correct locale-specific helper based on the current locale. It also generates `*_links` functions that produce a map of locale-to-URL pairs suitable for `hreflang` link tags.
+  At compile time, this module introspects the Phoenix-generated helpers module and creates wrapper functions that dispatch to the correct locale-specific helper based on the current locale. It also generates `*_links` functions that produce a map of locale id to URL, such as `%{en: "https://example.com/users", fr: "https://example.com/users_fr"}`, for `hreflang` link tags and the language switcher. The keys are the `matched_locale_id` atoms of the locales the route is declared for.
 
   """
 
-  @type locale_name :: String.t()
+  @typedoc """
+  A locale in a map of locale to URL: a locale id atom, as the generated
+  `*_links` helpers key their maps, any other locale
+  `Localize.validate_locale/1` takes, or `"x-default"`.
+
+  """
+  @type locale_name :: Localize.locale() | String.t()
   @type url :: String.t()
 
   @known_suffixes ["path", "url"]
@@ -27,7 +33,9 @@ defmodule Localize.Routes.LocalizedHelpers do
 
   ### Options
 
-  * `:docs` is the moduledoc of the generated module, or `false` for none.
+  * `:docs` says whether the generated module has a moduledoc, which
+    documents its route helpers: anything but `nil` or `false` gives it
+    one. `use Localize.Routes` passes the router's `@helpers_moduledoc`.
     The default is `true`.
 
   ### Returns
@@ -54,13 +62,11 @@ defmodule Localize.Routes.LocalizedHelpers do
     delegate_helpers = delegate_helpers(groups, helper_module, gettext_backend)
     other_delegates = other_delegates(helper_module)
     catch_all = catch_all(groups, helper_module)
+    moduledoc = generated_moduledoc(env.module, routes)
 
     code =
       quote do
-        @moduledoc unquote(docs) &&
-                     """
-                     Module with localized helpers generated from #{inspect(unquote(env.module))}.
-                     """
+        @moduledoc unquote(docs) && unquote(moduledoc)
 
         alias Localize.Routes.LocalizedHelpers
 
@@ -452,41 +458,142 @@ defmodule Localize.Routes.LocalizedHelpers do
 
   defp other_delegates(helper_module) do
     quote do
+      unquote(path_delegates(helper_module))
+      unquote(static_delegates(helper_module))
+      unquote(hreflang_delegate())
+    end
+  end
+
+  defp path_delegates(helper_module) do
+    quote do
       @doc """
-      Generates the path information including any necessary prefix.
+      Returns a path with any prefix the application is mounted under, as
+      the router's `Helpers.path/2` does.
+
+      ### Arguments
+
+      * `data` is a `Plug.Conn`, a `Phoenix.LiveView.Socket`, a `URI` or an
+        endpoint module.
+
+      * `path` is the path, a string.
+
+      ### Returns
+
+      * The path, a string.
+
+      ### Examples
+
+          path(conn, "/users")
+          #=> "/users"
+
       """
       def path(data, path) do
         unquote(helper_module).path(data, path)
       end
 
       @doc """
-      Generates the connection/endpoint base URL without any path information.
+      Returns the base URL of the connection or endpoint, without a path, as
+      the router's `Helpers.url/1` does.
+
+      ### Arguments
+
+      * `data` is a `Plug.Conn`, a `Phoenix.LiveView.Socket`, a `URI` or an
+        endpoint module.
+
+      ### Returns
+
+      * The URL, a string.
+
+      ### Examples
+
+          url(conn)
+          #=> "http://localhost:4000"
+
       """
       def url(data) do
         unquote(helper_module).url(data)
       end
+    end
+  end
 
+  defp static_delegates(helper_module) do
+    quote do
       @doc """
-      Generates path to a static asset given its file path.
+      Returns the path of a static asset, as the router's `Helpers.static_path/2` does.
+
+      ### Arguments
+
+      * `conn_or_endpoint` is a `Plug.Conn`, a `Phoenix.LiveView.Socket`, a
+        `URI` or an endpoint module.
+
+      * `path` is the path of the asset, a string.
+
+      ### Returns
+
+      * The path, a string, with the digest of the asset when the endpoint has a cache manifest.
+
+      ### Examples
+
+          static_path(conn, "/images/logo.svg")
+          #=> "/images/logo-123abc.svg"
+
       """
       def static_path(conn_or_endpoint, path) do
         unquote(helper_module).static_path(conn_or_endpoint, path)
       end
 
       @doc """
-      Generates url to a static asset given its file path.
+      Returns the URL of a static asset, as the router's `Helpers.static_url/2` does.
+
+      ### Arguments
+
+      * `conn_or_endpoint` is a `Plug.Conn`, a `Phoenix.LiveView.Socket`, a
+        `URI` or an endpoint module.
+
+      * `path` is the path of the asset, a string.
+
+      ### Returns
+
+      * The URL, a string.
+
+      ### Examples
+
+          static_url(conn, "/images/logo.svg")
+          #=> "http://localhost:4000/images/logo-123abc.svg"
+
       """
       def static_url(conn_or_endpoint, path) do
         unquote(helper_module).static_url(conn_or_endpoint, path)
       end
 
       @doc """
-      Generates an integrity hash to a static asset given its file path.
+      Returns the integrity hash of a static asset, as the router's `Helpers.static_integrity/2` does.
+
+      ### Arguments
+
+      * `conn_or_endpoint` is a `Plug.Conn`, a `Phoenix.LiveView.Socket`, a
+        `URI` or an endpoint module.
+
+      * `path` is the path of the asset, a string.
+
+      ### Returns
+
+      * The hash, a string, or `nil` when the endpoint has no cache manifest entry for the asset.
+
+      ### Examples
+
+          static_integrity(conn, "/images/logo.svg")
+          #=> "sha512-..."
+
       """
       def static_integrity(conn_or_endpoint, path) do
         unquote(helper_module).static_integrity(conn_or_endpoint, path)
       end
+    end
+  end
 
+  defp hreflang_delegate do
+    quote do
       @doc """
       Generates HTML `link` tags for a given map of locale => URLs.
 
@@ -505,6 +612,12 @@ defmodule Localize.Routes.LocalizedHelpers do
 
       * `{:error, exception}` for a locale that does not resolve or a URL
         that is not fully qualified.
+
+      ### Examples
+
+          {:ok, links} = hreflang_links(user_links(conn, :show, 1))
+          Phoenix.HTML.safe_to_string(links)
+          #=> ~s(<link href="http://localhost/users/1" hreflang="en" rel="alternate">...)
 
       """
       @spec hreflang_links(%{LocalizedHelpers.locale_name() => LocalizedHelpers.url()}) ::
@@ -539,7 +652,7 @@ defmodule Localize.Routes.LocalizedHelpers do
             for locale <- unquote(Macro.escape(locales)) do
               Localize.with_locale(locale, fn ->
                 {
-                  to_string(locale.matched_locale_id),
+                  locale.matched_locale_id,
                   unquote(:"#{helper}_url")(conn_or_endpoint, plug_opts, unquote_splicing(vars))
                 }
               end)
@@ -549,6 +662,65 @@ defmodule Localize.Routes.LocalizedHelpers do
         end
       end
     end
+  end
+
+  # The generated module's moduledoc, which documents the three helpers
+  # of each named route: their clauses are generated in several places, so
+  # they are documented together rather than one function at a time.
+  defp generated_moduledoc(router, routes) do
+    helpers =
+      routes
+      |> helper_by_locale()
+      |> Enum.map(&elem(&1, 0))
+      |> Enum.uniq()
+      |> Enum.sort()
+      |> Enum.map_join("\n\n", &"* `#{&1}_path`, `#{&1}_url` and `#{&1}_links`.")
+
+    """
+    Module with localized helpers generated from `#{inspect(router)}`.
+
+    Each named route has three helpers, named as Phoenix names the route's
+    helper: `*_path` and `*_url` give its address in the current locale,
+    and `*_links` its URL in every locale it is declared for.
+
+    ### Arguments
+
+    * `conn_or_endpoint` is a `Plug.Conn`, a `Phoenix.LiveView.Socket`, a
+      `URI` or the endpoint module.
+
+    * `action` is the route's action, such as `:show`.
+
+    * The route's path parameters follow, in the order of its path.
+
+    * `params` is an optional keyword list or map of query parameters,
+      taken by `*_path` and `*_url`.
+
+    ### Returns
+
+    * `*_path` returns the route's path in the current locale,
+      `Localize.get_locale/0`, a string. A locale the route is not declared
+      for gets the default locale's route.
+
+    * `*_url` returns the route's URL in the current locale, a string.
+
+    * `*_links` returns a map of locale id to URL, keyed by the
+      `matched_locale_id` of each locale the route is declared for, as
+      `hreflang_links/1` and `Localize.HTML.LanguageSwitcher` take it.
+
+    ### Examples
+
+        # With the locale :fr
+        user_path(conn, :show, 1)
+        #=> "/users_fr/1"
+
+        user_links(conn, :show, 1)
+        #=> %{en: "http://localhost/users/1", fr: "http://localhost/users_fr/1"}
+
+    ### Helpers
+
+    #{helpers}
+
+    """
   end
 
   defp routes_in_order(routes) do
@@ -561,7 +733,11 @@ defmodule Localize.Routes.LocalizedHelpers do
   def helper_by_locale(routes) do
     routes
     |> Enum.group_by(fn {route, _exprs} ->
-      if localized_route?(route), do: base_helper(route), else: route.helper
+      if localized_route?(route) do
+        base_helper(route)
+      else
+        route.helper
+      end
     end)
     |> Enum.map(fn {helper, routes} ->
       {helper, routes_by_locale(routes)}
@@ -646,8 +822,9 @@ defmodule Localize.Routes.LocalizedHelpers do
   ### Arguments
 
   * `url_map` is a map of locale to fully-qualified URL, as returned by the
-    generated `*_links` helpers. The key `"x-default"` designates the
-    fallback variant and is emitted as-is.
+    generated `*_links` helpers, which key it by locale id atom. A key may be any locale
+    `Localize.validate_locale/1` takes, or `"x-default"`, which designates the
+    fallback variant and is emitted as it is.
 
   * `options` is a keyword list of options.
 
@@ -668,8 +845,8 @@ defmodule Localize.Routes.LocalizedHelpers do
 
       iex> {:ok, links} =
       ...>   Localize.Routes.LocalizedHelpers.hreflang_links(%{
-      ...>     "en" => "https://example.com/",
-      ...>     "fr" => "https://example.com/fr/"
+      ...>     en: "https://example.com/",
+      ...>     fr: "https://example.com/fr/"
       ...>   })
       iex> Phoenix.HTML.safe_to_string(links)
       ~s(<link href="https://example.com/" hreflang="en" rel="alternate">\\n<link href="https://example.com/fr/" hreflang="fr" rel="alternate">)
@@ -679,10 +856,13 @@ defmodule Localize.Routes.LocalizedHelpers do
           {:ok, Phoenix.HTML.safe()} | {:error, Exception.t()}
   def hreflang_links(url_map, options \\ [])
 
-  def hreflang_links(url_map, options) when is_map(url_map) or is_nil(url_map),
-    do: Localize.HTML.Hreflang.links(url_map, options)
+  def hreflang_links(url_map, options) when is_map(url_map) or is_nil(url_map) do
+    Localize.HTML.Hreflang.links(url_map, options)
+  end
 
-  def hreflang_links(_url_map, _options), do: {:ok, {:safe, []}}
+  def hreflang_links(_url_map, _options) do
+    {:ok, {:safe, []}}
+  end
 
   # `Localize.Routes` names a localized route's helper with its Gettext locale
   # as a suffix on each of the helper's names (`user_fr_face_fr`, nested), so

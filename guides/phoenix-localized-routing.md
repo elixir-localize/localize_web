@@ -213,11 +213,11 @@ The `LocalizedHelpers` module also delegates to the standard Phoenix helpers:
 
 ## Generating hreflang links
 
-The generated helpers include `*_links` functions that produce a map of locale-to-URL pairs. These are used to build `<link rel="alternate" hreflang="...">` tags for SEO:
+The generated helpers include `*_links` functions that produce a map of locale id to URL, keyed by the `matched_locale_id` atom of each locale the route is declared for. These are used to build `<link rel="alternate" hreflang="...">` tags for SEO:
 
 ```elixir
 iex> url_map = MyAppWeb.Router.LocalizedHelpers.page_links(conn, :show, "intro")
-%{"en" => "http://localhost/pages/intro", "fr" => "http://localhost/pages_fr/intro"}
+%{en: "http://localhost/pages/intro", fr: "http://localhost/pages_fr/intro"}
 
 iex> MyAppWeb.Router.LocalizedHelpers.hreflang_links(url_map)
 {:ok, {:safe, ...}}  # Generates <link href="..." rel="alternate" hreflang="..."/> tags

@@ -123,4 +123,86 @@ defmodule Localize.HTML.InvalidOptionsTest do
              fn {_name, code} -> code == "liter" end
            )
   end
+
+  # Options a helper does not know are attributes of the select tag. Each
+  # value phoenix_html would raise for is an error, and the shapes it takes
+  # still render.
+  @select_helpers [
+    {Localize.HTML.Currency, [currencies: [:USD]]},
+    {Localize.HTML.Locale, [locales: [:en]]},
+    {Localize.HTML.Territory, [territories: [:AU]]},
+    {Localize.HTML.Unit, [units: [:meter]]},
+    {Localize.HTML.Subdivision, [territory: :us]},
+    {Localize.HTML.Month, [months: [1]]}
+  ]
+
+  @bad_attributes [
+    only: [:AU],
+    foo: {1, 2},
+    foo: %{a: 1},
+    foo: [%{}],
+    foo: ["a" | :b],
+    foo: [256],
+    foo: {:safe, [:a]},
+    id: 3,
+    class: [%{}],
+    class: ["a" | "b"],
+    data: ["a"],
+    data: [{"bad name", "1"}],
+    data: [x: {1}],
+    prompt: {1},
+    prompt: [disabled: true],
+    prompt: [key: :not_text]
+  ]
+
+  @good_attributes [
+    class: ["a", nil, false, ["b"]],
+    data: [x: "1", y: true, nested: [z: "2"]],
+    aria: [{"label", "Pick"}],
+    title: ["iodata", ?!, {:safe, "<b>"}],
+    title: {:safe, "safe"},
+    title: ~D[2026-12-02],
+    id: "picker",
+    disabled: true,
+    hidden: nil,
+    prompt: "Choose",
+    prompt: [key: "Choose", disabled: true]
+  ]
+
+  describe "select/3 attributes" do
+    for {module, base} <- @select_helpers do
+      test "#{inspect(module)} returns an error for an attribute phoenix_html cannot render" do
+        for {key, value} <- @bad_attributes do
+          options = unquote(base) ++ [{key, value}]
+          label = "#{inspect(unquote(module))} #{key}: #{inspect(value)}"
+
+          assert_error(unquote(module).select(:form, :field, options), label)
+        end
+      end
+
+      test "#{inspect(module)} renders the attributes phoenix_html takes" do
+        for {key, value} <- @good_attributes do
+          options = unquote(base) ++ [{key, value}]
+
+          assert {:safe, _} = unquote(module).select(:form, :field, options),
+                 "expected #{key}: #{inspect(value)} to render"
+        end
+      end
+
+      test "#{inspect(module)} returns an error for a form or field of the wrong type" do
+        for {form, field} <- [
+              {123, :field},
+              {"form", :field},
+              {%{}, :field},
+              {:form, 1},
+              {:form, {:a}}
+            ] do
+          assert_error(
+            unquote(module).select(form, field, unquote(base)),
+            "#{inspect(unquote(module))} #{inspect(form)}, #{inspect(field)}"
+          )
+        end
+      end
+    end
+  end
 end

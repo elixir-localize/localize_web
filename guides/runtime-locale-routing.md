@@ -296,11 +296,11 @@ A page's address in each of its languages is the map of locale to URL that `Loca
 ```elixir
 iex> settings = %{mode: :prefix_others, default: "en", supported: ["en", "fr", "de"]}
 iex> urls =
-...>   Map.new(["en", "fr", "de"], fn locale ->
+...>   Map.new([:en, :fr, :de], fn locale ->
 ...>     {locale, Localize.Routes.Prefix.localized_path(settings, "/about", locale)}
 ...>   end)
 iex> urls
-%{"de" => "/de/about", "en" => "/about", "fr" => "/fr/about"}
+%{de: "/de/about", en: "/about", fr: "/fr/about"}
 iex> {:ok, entries} = Localize.HTML.LanguageSwitcher.links(urls, current: :fr)
 iex> Enum.map(entries, &{&1.name, &1.url, &1.current?})
 [{"Deutsch", "/de/about", false}, {"English", "/about", false}, {"Français", "/fr/about", true}]
@@ -318,9 +318,9 @@ An application that builds its own head tags or sitemap takes the same validated
 
 ```elixir
 iex> Localize.HTML.Hreflang.alternates(%{
-...>   "en" => "https://example.com/about",
-...>   "fr" => "https://example.com/fr/about",
-...>   "x-default" => "https://example.com/about"
+...>   "x-default" => "https://example.com/about",
+...>   en: "https://example.com/about",
+...>   fr: "https://example.com/fr/about"
 ...> })
 {:ok,
  [

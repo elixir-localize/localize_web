@@ -54,9 +54,8 @@ defmodule Localize.Plug.GettextLocale do
     end
   end
 
-  defp put_unknown(backend, %Localize.LanguageTag{canonical_locale_id: canonical}, :always)
-       when not is_nil(canonical) do
-    Gettext.put_locale(backend, to_string(canonical))
+  defp put_unknown(backend, %Localize.LanguageTag{} = locale, :always) do
+    Gettext.put_locale(backend, Localize.LanguageTag.to_string(locale))
     true
   end
 

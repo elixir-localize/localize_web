@@ -50,7 +50,9 @@ defmodule Localize.RouterCompileTest do
       defmodule #{inspect(module)} do
         use Phoenix.Router
         use Localize.Routes, gettext: MyApp.Gettext, helpers: false
-        #{if routes =~ "live ", do: "import Phoenix.LiveView.Router"}
+        #{if routes =~ "live " do
+        "import Phoenix.LiveView.Router"
+      end}
 
         #{routes}
       end

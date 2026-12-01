@@ -42,7 +42,9 @@ defmodule Localize.AcceptLanguage do
     |> Enum.sort_by(fn {quality, _tag} -> quality end, :desc)
   end
 
-  def tokenize(_header), do: []
+  def tokenize(_header) do
+    []
+  end
 
   @doc """
   Parses an `Accept-Language` header and validates each language tag
@@ -80,7 +82,9 @@ defmodule Localize.AcceptLanguage do
     {:ok, results}
   end
 
-  def parse(header), do: {:error, invalid_header(header)}
+  def parse(header) do
+    {:error, invalid_header(header)}
+  end
 
   @doc """
   Returns the best matching locale for the given `Accept-Language` header.
@@ -292,8 +296,13 @@ defmodule Localize.AcceptLanguage do
 
   # `Enum.find_value/3` takes any value but `nil` or `false` as found, so a
   # tag that matches no supported locale answers `nil`.
-  defp matched({:ok, _locale} = match), do: match
-  defp matched({:error, _no_match}), do: nil
+  defp matched({:ok, _locale} = match) do
+    match
+  end
+
+  defp matched({:error, _no_match}) do
+    nil
+  end
 
   # Split a range from its parameters. A well-formed range has at most one
   # weight, but real-world Accept-Language headers sometimes contain

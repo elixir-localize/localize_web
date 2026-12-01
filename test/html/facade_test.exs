@@ -1,6 +1,8 @@
 defmodule Localize.HTML.FacadeTest do
   use ExUnit.Case, async: true
 
+  doctest Localize.HTML
+
   import Phoenix.HTML, only: [safe_to_string: 1]
 
   setup do

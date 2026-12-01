@@ -330,7 +330,7 @@ Each language is named in itself and cased for a menu, "Français", "العرب�
 `navigate` links with a live navigation, for a live session that serves every language. An application with markup of its own, flags or a dropdown, takes the entries from `Localize.HTML.LanguageSwitcher.links/2`:
 
 ```elixir
-iex> {:ok, entries} = Localize.HTML.LanguageSwitcher.links(%{"en" => "/en", "fr" => "/fr"}, current: :fr)
+iex> {:ok, entries} = Localize.HTML.LanguageSwitcher.links(%{en: "/en", fr: "/fr"}, current: :fr)
 iex> Enum.map(entries, &{&1.name, &1.lang, &1.current?})
 [{"English", "en", false}, {"Français", "fr", true}]
 ```

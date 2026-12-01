@@ -918,11 +918,25 @@ defmodule Localize.Plug.PutLocaleTest do
       route: &__MODULE__.in_route/1
     }
 
-    def in_query(value), do: conn(:get, "/?locale=" <> value)
-    def in_path(value), do: %{conn(:get, "/") | path_params: %{"locale" => value}}
-    def in_body(value), do: %{conn(:get, "/") | body_params: %{"locale" => value}}
-    def in_session(value), do: init_test_session(conn(:get, "/"), %{"localize_locale" => value})
-    def in_route(value), do: put_private(conn(:get, "/"), :localize_locale, value)
+    def in_query(value) do
+      conn(:get, "/?locale=" <> value)
+    end
+
+    def in_path(value) do
+      %{conn(:get, "/") | path_params: %{"locale" => value}}
+    end
+
+    def in_body(value) do
+      %{conn(:get, "/") | body_params: %{"locale" => value}}
+    end
+
+    def in_session(value) do
+      init_test_session(conn(:get, "/"), %{"localize_locale" => value})
+    end
+
+    def in_route(value) do
+      put_private(conn(:get, "/"), :localize_locale, value)
+    end
 
     def in_cookie(value) do
       :get

@@ -226,7 +226,7 @@ defmodule Localize.Plug.PutLocale do
 
   defp put_content_language(conn, locale, true) do
     case Localize.validate_locale(locale) do
-      {:ok, tag} -> put_resp_header(conn, "content-language", to_string(tag.canonical_locale_id))
+      {:ok, tag} -> put_resp_header(conn, "content-language", Localize.LanguageTag.to_string(tag))
       {:error, _exception} -> conn
     end
   end
@@ -476,7 +476,9 @@ defmodule Localize.Plug.PutLocale do
   """
   def locale_from_host(host, options \\ [])
 
-  def locale_from_host(nil, _options), do: nil
+  def locale_from_host(nil, _options) do
+    nil
+  end
 
   def locale_from_host(host, options) when is_binary(host) do
     generic = Keyword.get(options, :generic_tlds, @generic_use_cctlds)
@@ -487,10 +489,14 @@ defmodule Localize.Plug.PutLocale do
       |> List.last()
       |> String.downcase()
 
-    if country_code_tld?(tld) and tld not in generic, do: locale_from_tld(tld)
+    if country_code_tld?(tld) and tld not in generic do
+      locale_from_tld(tld)
+    end
   end
 
-  def locale_from_host(_host, _options), do: nil
+  def locale_from_host(_host, _options) do
+    nil
+  end
 
   # A country-code domain names its territory, unless no territory has the code.
   defp locale_from_tld(tld) do
@@ -553,9 +559,17 @@ defmodule Localize.Plug.PutLocale do
     prepend_resp_headers(conn, [{"vary", Enum.join(fields, ", ")}])
   end
 
-  defp vary_fields(:accept_language), do: ["accept-language"]
-  defp vary_fields(source) when source in [:session, :cookie], do: ["cookie"]
-  defp vary_fields(_source), do: []
+  defp vary_fields(:accept_language) do
+    ["accept-language"]
+  end
+
+  defp vary_fields(source) when source in [:session, :cookie] do
+    ["cookie"]
+  end
+
+  defp vary_fields(_source) do
+    []
+  end
 
   defp fetch_param(conn, :accept_language, _param, options) do
     case get_req_header(conn, @language_header) do
@@ -728,7 +742,9 @@ defmodule Localize.Plug.PutLocale do
     false
   end
 
-  defp validate_from(options, nil), do: Keyword.put(options, :from, @default_from)
+  defp validate_from(options, nil) do
+    Keyword.put(options, :from, @default_from)
+  end
 
   defp validate_from(options, from) when is_atom(from) do
     options
@@ -791,20 +807,31 @@ defmodule Localize.Plug.PutLocale do
     end
   end
 
-  defp invalid_from?(from) when from in @from_options, do: false
+  defp invalid_from?(from) when from in @from_options do
+    false
+  end
 
   defp invalid_from?({module, function, args})
-       when is_atom(module) and is_atom(function) and is_list(args),
-       do: false
+       when is_atom(module) and is_atom(function) and is_list(args) do
+    false
+  end
 
   defp invalid_from?({module, function})
-       when is_atom(module) and is_atom(function),
-       do: false
+       when is_atom(module) and is_atom(function) do
+    false
+  end
 
-  defp invalid_from?(_other), do: true
+  defp invalid_from?(_other) do
+    true
+  end
 
-  defp validate_param(options, nil), do: Keyword.put(options, :param, @default_param_name)
-  defp validate_param(options, param) when is_binary(param), do: options
+  defp validate_param(options, nil) do
+    Keyword.put(options, :param, @default_param_name)
+  end
+
+  defp validate_param(options, param) when is_binary(param) do
+    options
+  end
 
   defp validate_param(_options, param) do
     raise ArgumentError,
@@ -842,7 +869,9 @@ defmodule Localize.Plug.PutLocale do
     end
   end
 
-  defp validate_gettext(options, nil), do: Keyword.put(options, :gettext, [])
+  defp validate_gettext(options, nil) do
+    Keyword.put(options, :gettext, [])
+  end
 
   defp validate_gettext(options, backend) when is_atom(backend) do
     validate_gettext(options, [backend])

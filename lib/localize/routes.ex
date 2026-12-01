@@ -979,7 +979,9 @@ defmodule Localize.Routes do
     locale
   end
 
-  defp eval_locale(%Localize.LanguageTag{} = locale), do: locale
+  defp eval_locale(%Localize.LanguageTag{} = locale) do
+    locale
+  end
 
   defp localize_nested_resources(locale, nested) do
     Macro.postwalk(nested, fn
@@ -1046,7 +1048,11 @@ defmodule Localize.Routes do
   # order, as `locales_from_gettext/1` gives them to the generated code.
   def route_locale(%Localize.LanguageTag{matched_locale_id: id} = locale, route_locales)
       when not is_nil(id) do
-    if routed?(id, route_locales), do: locale, else: fallback_route_locale(route_locales)
+    if routed?(id, route_locales) do
+      locale
+    else
+      fallback_route_locale(route_locales)
+    end
   end
 
   def route_locale(locale, route_locales) do
@@ -1141,8 +1147,13 @@ defmodule Localize.Routes do
     merge_literals([first <> second | rest])
   end
 
-  defp merge_literals([segment | rest]), do: [segment | merge_literals(rest)]
-  defp merge_literals([]), do: []
+  defp merge_literals([segment | rest]) do
+    [segment | merge_literals(rest)]
+  end
+
+  defp merge_literals([]) do
+    []
+  end
 
   @doc false
   # Only literal path segments are translated. Once a query or fragment
@@ -1161,8 +1172,9 @@ defmodule Localize.Routes do
     {:<<>>, meta, segments}
   end
 
-  defp translate_segment_now(_locale, _gettext_locale, _backend, @interpolate <> _rest = segment),
-    do: {segment, false}
+  defp translate_segment_now(_locale, _gettext_locale, _backend, @interpolate <> _rest = segment) do
+    {segment, false}
+  end
 
   defp translate_segment_now(locale, gettext_locale, gettext_backend, segment) do
     case :binary.match(segment, ["?", "#"]) do
@@ -1181,7 +1193,9 @@ defmodule Localize.Routes do
     |> Enum.map_join("/", &translate_segment_part(&1, locale, gettext_locale, gettext_backend))
   end
 
-  defp translate_segment_part("", _locale, _gettext_locale, _backend), do: ""
+  defp translate_segment_part("", _locale, _gettext_locale, _backend) do
+    ""
+  end
 
   defp translate_segment_part(":locale", locale, _gettext_locale, _backend) do
     url_segment!(locale, :matched_locale_id)
@@ -1246,8 +1260,13 @@ defmodule Localize.Routes do
     |> reduce_parts()
   end
 
-  defp translate_part(_locale, _backend, "" = part), do: part
-  defp translate_part(_locale, _backend, @interpolate <> _rest = part), do: part
+  defp translate_part(_locale, _backend, "" = part) do
+    part
+  end
+
+  defp translate_part(_locale, _backend, @interpolate <> _rest = part) do
+    part
+  end
 
   defp translate_part(gettext_locale, gettext_backend, part) do
     domain = @domain
@@ -1263,9 +1282,17 @@ defmodule Localize.Routes do
     end
   end
 
-  defp reduce_parts([]), do: []
-  defp reduce_parts([a, b]), do: {:<>, [], [a, {:<>, [], ["/", b]}]}
-  defp reduce_parts([a | b]), do: {:<>, [], [a, {:<>, [], ["/", reduce_parts(b)]}]}
+  defp reduce_parts([]) do
+    []
+  end
+
+  defp reduce_parts([a, b]) do
+    {:<>, [], [a, {:<>, [], ["/", b]}]}
+  end
+
+  defp reduce_parts([a | b]) do
+    {:<>, [], [a, {:<>, [], ["/", reduce_parts(b)]}]}
+  end
 
   # Localise the helper name for a verb (except resources)
   defp localise_helper(args, verb, locale) when verb not in [:resources] do
@@ -1433,7 +1460,9 @@ defmodule Localize.Routes do
     Enum.map(list, &restrict_to_locale(&1, locale_id))
   end
 
-  defp restrict_to_locale(other, _locale_id), do: other
+  defp restrict_to_locale(other, _locale_id) do
+    other
+  end
 
   defp matched_locale_ids(locales) do
     for locale <- List.wrap(locales),
@@ -1462,13 +1491,21 @@ defmodule Localize.Routes do
     end
   end
 
-  defp combine(first, rest) when is_list(first) and is_list(rest), do: first ++ rest
-  defp combine(first, rest), do: [first | rest]
+  defp combine(first, rest) when is_list(first) and is_list(rest) do
+    first ++ rest
+  end
 
-  defp combine(first, rest, block) when is_list(first) and is_list(rest),
-    do: [block | first ++ rest]
+  defp combine(first, rest) do
+    [first | rest]
+  end
 
-  defp combine(first, rest, block), do: [block, first | rest]
+  defp combine(first, rest, block) when is_list(first) and is_list(rest) do
+    [block | first ++ rest]
+  end
+
+  defp combine(first, rest, block) do
+    [block, first | rest]
+  end
 
   defp put_route([{first, _value} | _rest] = options, field, key, value) when is_atom(first) do
     {field_content, options} = Keyword.pop(options, field)

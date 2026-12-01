@@ -6,8 +6,8 @@ defmodule Localize.HTML.Month.Test do
   @moduledoc """
   Covers month option labels when a non-default calendar module is requested.
 
-  These tests keep the month list explicit; they do not cover deriving month counts
-  from calendar years.
+  Without `:months`, the list is every month of `:year` in the calendar, so the
+  Hebrew calendar here has a thirteenth month in a leap year.
   """
 
   # Calendars of the shape Localize accepts: every `Calendar` callback
@@ -29,6 +29,8 @@ defmodule Localize.HTML.Month.Test do
             Calendar.ISO.unquote(name)(unquote_splicing(arguments))
           end
         end
+
+        defoverridable Calendar
       end
     end
   end
@@ -36,6 +38,16 @@ defmodule Localize.HTML.Month.Test do
   defmodule HebrewCalendar do
     @moduledoc false
     use Localize.HTML.Month.Test.ISOCallbacks
+
+    # A Hebrew year is a leap year, of 13 months, in 7 of every 19 years.
+    @impl true
+    def months_in_year(year) do
+      if rem(7 * year + 1, 19) < 7 do
+        13
+      else
+        12
+      end
+    end
 
     def info do
       %{cldr_calendar_type: :hebrew}
@@ -61,6 +73,36 @@ defmodule Localize.HTML.Month.Test do
   @plain_calendar __MODULE__.PlainCalendar
 
   describe "month_options/1" do
+    test "lists every month of the year in the calendar when :months is not given" do
+      assert length(Localize.HTML.Month.month_options(locale: :en)) == 12
+
+      leap_year =
+        Localize.HTML.Month.month_options(calendar: @hebrew_calendar, year: 5784, locale: :en)
+
+      common_year =
+        Localize.HTML.Month.month_options(calendar: @hebrew_calendar, year: 5785, locale: :en)
+
+      assert Enum.map(leap_year, &elem(&1, 1)) == Enum.to_list(1..13)
+      assert Enum.map(common_year, &elem(&1, 1)) == Enum.to_list(1..12)
+    end
+
+    test "takes :months over :year" do
+      assert [{"Tishri", 1}] =
+               Localize.HTML.Month.month_options(
+                 calendar: @hebrew_calendar,
+                 year: 5784,
+                 months: [1],
+                 locale: :en
+               )
+    end
+
+    test "returns an error for a :year that is not an integer" do
+      for year <- ["2026", 2026.0, :this_year, [2026]] do
+        assert {:error, %Localize.InvalidValueError{}} =
+                 Localize.HTML.Month.month_options(year: year)
+      end
+    end
+
     test "uses Gregorian labels by default" do
       assert [{"January", 1}, {"December", 12}] =
                Localize.HTML.Month.month_options(

@@ -240,5 +240,7 @@ defmodule Localize.Plug.AcceptLanguageTest do
 
   # An Accept-Language value that matches no locale and appears in no other
   # test's log.
-  defp unmatched_header, do: "!!!-#{System.unique_integer([:positive])}"
+  defp unmatched_header do
+    "!!!-#{System.unique_integer([:positive])}"
+  end
 end

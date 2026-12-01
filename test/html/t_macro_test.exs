@@ -113,7 +113,9 @@ defmodule Localize.HTML.TMacroTest do
           Code.eval_string("""
           defmodule NoSigilsUse do
             import Localize.HTML
-            def go, do: t("hello")
+            def go do
+              t("hello")
+            end
           end
           """)
         end
@@ -128,7 +130,9 @@ defmodule Localize.HTML.TMacroTest do
           defmodule BadMF2 do
             use Localize.Message.Sigils, backend: Localize.Gettext
             import Localize.HTML
-            def go, do: t("Hello {unclosed")
+            def go do
+              t("Hello {unclosed")
+            end
           end
           """)
         end
@@ -143,7 +147,9 @@ defmodule Localize.HTML.TMacroTest do
           defmodule DynamicMsgid do
             use Localize.Message.Sigils, backend: Localize.Gettext
             import Localize.HTML
-            def go(x), do: t(x)
+            def go(x) do
+              t(x)
+            end
           end
           """)
         end

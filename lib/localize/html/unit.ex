@@ -49,6 +49,8 @@ defmodule Localize.HTML.Unit do
 
   * `:prompt` is a prompt displayed at the top of the select box.
 
+  * Any other option is an attribute of the `<select>` tag, such as `:class` or `:data`. A value that cannot be an HTML attribute returns an error.
+
   ### Returns
 
   * A `t:Phoenix.HTML.safe/0` select tag, or
@@ -78,7 +80,7 @@ defmodule Localize.HTML.Unit do
           |> Map.drop(@omit_from_select_options)
           |> Map.to_list()
 
-        PhoenixHTMLHelpers.Form.select(form, field, build_unit_options(options), select_options)
+        Options.select(form, field, build_unit_options(options), select_options)
 
       {:error, exception} ->
         {:error, exception}
@@ -146,7 +148,9 @@ defmodule Localize.HTML.Unit do
     end
   end
 
-  defp validate_unit(unit), do: Options.invalid(unit, :unit)
+  defp validate_unit(unit) do
+    Options.invalid(unit, :unit)
+  end
 
   defp maybe_include_selected_unit(%{selected: nil} = options) do
     options

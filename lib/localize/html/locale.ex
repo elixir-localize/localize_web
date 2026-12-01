@@ -68,6 +68,8 @@ defmodule Localize.HTML.Locale do
 
   * `:prompt` is a prompt displayed at the top of the select box.
 
+  * Any other option is an attribute of the `<select>` tag, such as `:class` or `:data`. A value that cannot be an HTML attribute returns an error.
+
   ### Returns
 
   * A `t:Phoenix.HTML.safe/0` select tag, or
@@ -99,7 +101,7 @@ defmodule Localize.HTML.Locale do
         options = build_locale_options(options)
         {options, select_options} = add_lang_attribute(locale, options, select_options)
 
-        PhoenixHTMLHelpers.Form.select(form, field, options, select_options)
+        Options.select(form, field, options, select_options)
 
       {:error, exception} ->
         {:error, exception}
@@ -172,18 +174,27 @@ defmodule Localize.HTML.Locale do
 
   # `:identity` renders each locale in itself; any other value is the
   # locale the display names are rendered in.
-  defp validate_display_locale(%{locale: @identity} = options), do: {:ok, options}
-  defp validate_display_locale(options), do: Options.locale(options)
+  defp validate_display_locale(%{locale: @identity} = options) do
+    {:ok, options}
+  end
+
+  defp validate_display_locale(options) do
+    Options.locale(options)
+  end
 
   defp default_locales(%{locales: nil} = options) do
     {:ok, Map.put(options, :locales, Localize.supported_locales() -- @dont_include_default)}
   end
 
-  defp default_locales(options), do: {:ok, options}
+  defp default_locales(options) do
+    {:ok, options}
+  end
 
   # `Localize.validate_locale/1` returns an error for any term that is not
   # a locale, so no type check is needed first.
-  defp validate_locale(locale), do: Localize.validate_locale(locale)
+  defp validate_locale(locale) do
+    Localize.validate_locale(locale)
+  end
 
   defp maybe_include_selected_locale(%{selected: nil} = options) do
     options
@@ -219,10 +230,7 @@ defmodule Localize.HTML.Locale do
   # A locale CLDR has no display name for in the display locale is
   # labelled with its code rather than failing the whole list.
   defp display_name(locale, in_locale, options) do
-    locale_string =
-      if locale.canonical_locale_id,
-        do: to_string(locale.canonical_locale_id),
-        else: to_string(locale.matched_locale_id)
+    locale_string = Localize.LanguageTag.to_string(locale)
 
     display_name =
       case Localize.Locale.LocaleDisplay.display_name(
@@ -239,6 +247,6 @@ end
 
 defimpl Phoenix.HTML.Safe, for: Localize.LanguageTag do
   def to_iodata(language_tag) do
-    to_string(language_tag.canonical_locale_id || language_tag.matched_locale_id)
+    Localize.LanguageTag.to_string(language_tag)
   end
 end

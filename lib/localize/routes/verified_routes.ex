@@ -390,7 +390,7 @@ defmodule Localize.VerifiedRoutes do
             end
           end
 
-        {Kernel.to_string(locale_id), wrap_sigil_p_in_url(case_expr)}
+        {locale_id, wrap_sigil_p_in_url(case_expr)}
       end)
 
     quote location: :keep do
@@ -540,7 +540,9 @@ defmodule Localize.VerifiedRoutes do
     {:<<>>, [], [route]}
   end
 
-  def normalize_route_ast({:<<>>, _, _} = ast), do: ast
+  def normalize_route_ast({:<<>>, _, _} = ast) do
+    ast
+  end
 
   def normalize_route_ast(other) do
     raise ArgumentError,

@@ -55,7 +55,9 @@ defmodule Localize.HTML.Subdivision do
 
   * `:mapper` builds each option from a `t:subdivision/0`. The default is `&{&1.name, &1.subdivision_code}`.
 
-  Remaining options are passed to `PhoenixHTMLHelpers.Form.select/4`.
+  * `:prompt` is a prompt displayed at the top of the select box.
+
+  * Any other option is an attribute of the `<select>` tag, such as `:class` or `:data`. A value that cannot be an HTML attribute returns an error.
 
   ### Returns
 
@@ -84,7 +86,7 @@ defmodule Localize.HTML.Subdivision do
           |> Map.drop(@omit_from_select_options)
           |> Map.to_list()
 
-        PhoenixHTMLHelpers.Form.select(
+        Options.select(
           form,
           field,
           build_subdivision_options(options),
@@ -167,10 +169,13 @@ defmodule Localize.HTML.Subdivision do
 
   # Either form of a subdivision code is accepted and passed to the select
   # tag as is, so only its type is checked.
-  defp validate_selected(selected) when is_atom(selected) or is_binary(selected),
-    do: {:ok, selected}
+  defp validate_selected(selected) when is_atom(selected) or is_binary(selected) do
+    {:ok, selected}
+  end
 
-  defp validate_selected(selected), do: Options.invalid(selected, :subdivision)
+  defp validate_selected(selected) do
+    Options.invalid(selected, :subdivision)
+  end
 
   # ── Building the options ─────────────────────────────────────────
 
@@ -200,7 +205,9 @@ defmodule Localize.HTML.Subdivision do
     }
   end
 
-  defp option_code(full_code, _territory, %{full_codes: true}), do: full_code
+  defp option_code(full_code, _territory, %{full_codes: true}) do
+    full_code
+  end
 
   defp option_code(full_code, territory, _options) do
     strip_territory(full_code, territory)
@@ -264,7 +271,9 @@ defmodule Localize.HTML.Subdivision do
     end
   end
 
-  defp territory_display_name({:error, _not_a_territory}, _locale), do: nil
+  defp territory_display_name({:error, _not_a_territory}, _locale) do
+    nil
+  end
 
   # Sorting by name has to be locale-aware: an alphabetical sort of French
   # names under an English collation puts accented names in the wrong place.

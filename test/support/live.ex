@@ -17,7 +17,9 @@ defmodule MyAppWeb.LocaleHook do
     {:cont, socket}
   end
 
-  def session(_conn, value), do: %{"extra" => value}
+  def session(_conn, value) do
+    %{"extra" => value}
+  end
 end
 
 defmodule MyAppWeb.LocaleLive do

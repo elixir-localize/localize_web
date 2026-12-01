@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file. This projec
 
 ## [1.7.0] — Unreleased
 
+### Breaking changes
+
+* The generated `*_links` route helpers key their map by locale id atom (`%{en: url, "it-CH": url}`), where they used strings (`%{"en" => url}`).
+
 ### Added
 
 * `Localize.Plug.PutLocale`, `Localize.Plug.put_locale_from_session/2` and `Localize.Live.LocalePrefix` take `gettext_locale: :always`, which sets a locale with no Gettext catalogue as its canonical tag instead of leaving the Gettext locale alone and warning.
@@ -26,6 +30,8 @@ All notable changes to this project will be documented in this file. This projec
 
 * `Localize.HTML.Month` takes its month names from `Localize.Calendar.months/2` and its calendar check from `Localize.Calendar.validate_calendar/1`, so a calendar module without `info/0` returns `Localize.UnknownCalendarError` instead of Gregorian names.
 
+* `Localize.HTML.Month` lists every month of `:year` in `:calendar` when `:months` is not given, as the calendar's `months_in_year/1` counts them, so a Hebrew leap year has thirteen; `:year` defaults to the current year in that calendar.
+
 * `Localize.AcceptLanguage.tokenize/1` returns each language range as the header wrote it (`"en-US"`, not `"en-us"`), and reads a weight whose name is `Q`.
 
 * `Localize.Routes.Prefix`, and so the `:path_prefix` source and the locale prefix plug and hook, match a prefix as a validated language tag rather than a lower-cased string: an alias such as `/fra` names `fr`, and a `:supported` entry that names no locale is skipped.
@@ -45,6 +51,8 @@ All notable changes to this project will be documented in this file. This projec
 * The `:supported` documentation of `Localize.AcceptLanguage.best_match/2`, `Localize.Plug.PutLocale` and `Localize.Plug.AcceptLanguage` said the entry that matched is returned; it is that entry's validated language tag, as the code has always returned.
 
 * The `select/3` specs of the HTML helpers accept an atom form name and `:prompt`, which Dialyzer refused in a caller, and the package no longer ships the test suite's Gettext catalogues.
+
+* The HTML `select/3` helpers return an error for a form, a field or an attribute option that `phoenix_html` cannot render, such as a list value, where they raised.
 
 ## [1.6.0] — 2026-11-28
 

@@ -44,6 +44,8 @@ defmodule Localize.HTML.Currency do
 
   * `:prompt` is a prompt displayed at the top of the select box.
 
+  * Any other option is an attribute of the `<select>` tag, such as `:class` or `:data`. A value that cannot be an HTML attribute returns an error.
+
   ### Returns
 
   * A `t:Phoenix.HTML.safe/0` select tag, or
@@ -73,7 +75,7 @@ defmodule Localize.HTML.Currency do
           |> Map.drop(@omit_from_select_options)
           |> Map.to_list()
 
-        PhoenixHTMLHelpers.Form.select(
+        Options.select(
           form,
           field,
           build_currency_options(options),

@@ -71,7 +71,7 @@ defmodule Localize.HTML.Hreflang do
       iex> Localize.HTML.Hreflang.alternates(%{
       ...>   "x-default" => "https://example.com/",
       ...>   "es_MX" => "https://example.com/mx/",
-      ...>   "en" => "https://example.com/"
+      ...>   en: "https://example.com/"
       ...> })
       {:ok,
        [
@@ -83,7 +83,7 @@ defmodule Localize.HTML.Hreflang do
       iex> import ExUnit.CaptureLog
       iex> capture_log(fn ->
       ...>   send(self(), Localize.HTML.Hreflang.alternates(
-      ...>     %{"en" => "https://example.com/", "es-SP" => "https://example.com/es/"},
+      ...>     %{"es-SP" => "https://example.com/es/", en: "https://example.com/"},
       ...>     invalid: :skip
       ...>   ))
       ...> end) =~ "es-SP"
@@ -143,8 +143,8 @@ defmodule Localize.HTML.Hreflang do
   ### Examples
 
       iex> {:ok, {:safe, html}} = Localize.HTML.Hreflang.links(%{
-      ...>   "en" => "https://example.com/",
-      ...>   "de" => "https://example.com/de/"
+      ...>   en: "https://example.com/",
+      ...>   de: "https://example.com/de/"
       ...> })
       iex> IO.iodata_to_binary(html) =~ ~s|hreflang="de"|
       true
@@ -159,7 +159,7 @@ defmodule Localize.HTML.Hreflang do
       {:error, %Localize.InvalidLocaleError{locale_id: "es-SP"}}
 
       # So is a relative URL, which every consumer ignores
-      iex> {:error, error} = Localize.HTML.Hreflang.links(%{"de" => "/de/"})
+      iex> {:error, error} = Localize.HTML.Hreflang.links(%{de: "/de/"})
       iex> error.__struct__
       Localize.RelativeUrlError
 
@@ -260,7 +260,7 @@ defmodule Localize.HTML.Hreflang do
   # POSIX spelling — but BCP 47, and therefore hreflang, requires a hyphen.
   defp canonical(locale) do
     case Localize.validate_locale(locale) do
-      {:ok, validated} -> {:ok, to_string(validated.canonical_locale_id)}
+      {:ok, validated} -> {:ok, Localize.LanguageTag.to_string(validated)}
       {:error, exception} -> {:error, exception}
     end
   end

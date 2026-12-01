@@ -37,11 +37,11 @@ defmodule Localize.HTML.Month do
 
   ### Options
 
-  * `:months` defines the list of month numbers, from 1 to 13, to be displayed. The default is the twelve months, `[1, 2, ..., 12]`.
+  * `:months` defines the list of month numbers, from 1 to 13, to be displayed. The default is every month of `:year` in `:calendar`, as the calendar's `months_in_year/1` counts them: twelve in `Calendar.ISO`, thirteen in a Hebrew leap year.
 
   * `:calendar` is the calendar module whose month names are shown, as `Localize.Calendar.months/2` takes it. The default is `Calendar.ISO`, which shows Gregorian names. Anything `Localize.Calendar.validate_calendar/1` refuses, including a CLDR calendar type such as `:hebrew`, returns an error.
 
-  * `:year` is an integer year. It is validated but does not yet change the months shown: give `:months` for a year with a thirteenth month. The default is the current year.
+  * `:year` is the year, in `:calendar`, whose months are listed when `:months` is not given. The default is the current year in that calendar.
 
   * `:locale` defines the locale used to localise the month names. The default is the locale returned by `Localize.get_locale/0`.
 
@@ -54,6 +54,8 @@ defmodule Localize.HTML.Month do
   * `:selected` identifies the month to be selected by default in the select tag. The default is `nil`.
 
   * `:prompt` is a prompt displayed at the top of the select box.
+
+  * Any other option is an attribute of the `<select>` tag, such as `:class` or `:data`. A value that cannot be an HTML attribute returns an error.
 
   ### Returns
 
@@ -83,7 +85,7 @@ defmodule Localize.HTML.Month do
         |> Map.to_list()
 
       month_options = build_month_options(options, month_names)
-      PhoenixHTMLHelpers.Form.select(form, field, month_options, select_options)
+      Options.select(form, field, month_options, select_options)
     end
   end
 
@@ -130,17 +132,18 @@ defmodule Localize.HTML.Month do
          {:ok, options} <- Options.function(options, :mapper),
          {:ok, options} <- validate_calendar(options),
          {:ok, options} <- validate_year(options),
-         {:ok, options} <- Options.optional(options, :selected, &validate_month/1) do
+         {:ok, options} <- Options.optional(options, :selected, &validate_month/1),
+         {:ok, options} <- default_months(options) do
       Options.list(options, :months, &validate_month/1)
     end
   end
 
   defp default_options do
     %{
-      months: Enum.to_list(1..12),
+      months: nil,
       locale: Localize.get_locale(),
       calendar: Calendar.ISO,
-      year: Date.utc_today().year,
+      year: nil,
       style: :wide,
       collator: & &1,
       mapper: & &1,
@@ -156,12 +159,52 @@ defmodule Localize.HTML.Month do
     end
   end
 
-  defp validate_year(%{year: year} = options) when is_integer(year), do: {:ok, options}
-  defp validate_year(%{year: year}), do: Options.invalid(year, :year)
+  defp validate_year(%{year: nil} = options) do
+    {:ok, options}
+  end
+
+  defp validate_year(%{year: year} = options) when is_integer(year) do
+    {:ok, options}
+  end
+
+  defp validate_year(%{year: year}) do
+    Options.invalid(year, :year)
+  end
+
+  # Without `:months`, the list is every month of the year in the calendar,
+  # by default the current year there. A calendar whose dates do not convert
+  # from `Calendar.ISO` has no current year, so it needs a `:year`.
+  defp default_months(%{months: nil, year: nil, calendar: calendar} = options) do
+    case Date.convert(Date.utc_today(), calendar) do
+      {:ok, today} ->
+        default_months(%{options | year: today.year})
+
+      {:error, _reason} ->
+        Options.invalid(
+          calendar,
+          :calendar,
+          nil,
+          "a calendar whose dates convert from Calendar.ISO"
+        )
+    end
+  end
+
+  defp default_months(%{months: nil, year: year, calendar: calendar} = options) do
+    {:ok, %{options | months: Enum.to_list(1..calendar.months_in_year(year))}}
+  end
+
+  defp default_months(options) do
+    {:ok, options}
+  end
 
   # No calendar has more than 13 months.
-  defp validate_month(month) when month in 1..13, do: {:ok, month}
-  defp validate_month(month), do: Options.invalid(month, :month)
+  defp validate_month(month) when month in 1..13 do
+    {:ok, month}
+  end
+
+  defp validate_month(month) do
+    Options.invalid(month, :month)
+  end
 
   # The calendar's month names in the locale, in the requested style, from
   # Localize's calendar data.

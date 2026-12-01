@@ -72,8 +72,13 @@ defmodule LocalizedRoutesModuleTest do
             router: MyApp.Router, endpoint: MyApp.Endpoint,
             gettext: MyApp.Gettext, statics: ["images", "assets"]
 
-          def logo, do: ~p"/images/logo.svg"
-          def css, do: ~p"/assets/css/app.css"
+          def logo do
+            ~p"/images/logo.svg"
+          end
+
+          def css do
+            ~p"/assets/css/app.css"
+          end
         end|)
 
       assert warnings == []
@@ -86,7 +91,9 @@ defmodule LocalizedRoutesModuleTest do
           use Localize.VerifiedRoutes,
             router: MyApp.Router, endpoint: MyApp.Endpoint, gettext: MyApp.Gettext
 
-          def logo, do: ~p"/images/logo.svg"
+          def logo do
+            ~p"/images/logo.svg"
+          end
         end|)
 
       assert [warning] = warnings

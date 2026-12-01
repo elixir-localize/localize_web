@@ -7,9 +7,13 @@ defmodule MyApp.JSON do
   # functions. `:json` writes `nil` as "nil" and reads null as `:null`, so
   # both are mapped explicitly.
 
-  def encode!(term), do: term |> encode_to_iodata!() |> IO.iodata_to_binary()
+  def encode!(term) do
+    term |> encode_to_iodata!() |> IO.iodata_to_binary()
+  end
 
-  def encode_to_iodata!(term), do: :json.encode(term, &encode_value/2)
+  def encode_to_iodata!(term) do
+    :json.encode(term, &encode_value/2)
+  end
 
   def decode!(json) do
     json = IO.iodata_to_binary(json)
@@ -24,6 +28,11 @@ defmodule MyApp.JSON do
     end
   end
 
-  defp encode_value(nil, _encoder), do: "null"
-  defp encode_value(value, encoder), do: :json.encode_value(value, encoder)
+  defp encode_value(nil, _encoder) do
+    "null"
+  end
+
+  defp encode_value(value, encoder) do
+    :json.encode_value(value, encoder)
+  end
 end

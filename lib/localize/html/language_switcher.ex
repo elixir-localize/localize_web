@@ -10,7 +10,7 @@ defmodule Localize.HTML.LanguageSwitcher do
 
       iex> {:ok, entries} =
       ...>   Localize.HTML.LanguageSwitcher.links(
-      ...>     %{"en" => "/en/about", "fr" => "/fr/a-propos", "x-default" => "/about"},
+      ...>     %{"x-default" => "/about", en: "/en/about", fr: "/fr/a-propos"},
       ...>     current: :fr
       ...>   )
       iex> Enum.map(entries, &{&1.name, &1.current?})
@@ -56,7 +56,7 @@ defmodule Localize.HTML.LanguageSwitcher do
 
   ### Examples
 
-      iex> {:ok, [arabic]} = Localize.HTML.LanguageSwitcher.links(%{"ar" => "/ar"}, current: :en)
+      iex> {:ok, [arabic]} = Localize.HTML.LanguageSwitcher.links(%{ar: "/ar"}, current: :en)
       iex> {arabic.lang, arabic.dir, arabic.current?}
       {"ar", "rtl", false}
 
@@ -246,7 +246,7 @@ defmodule Localize.HTML.LanguageSwitcher do
     ### Examples
 
         <Localize.HTML.LanguageSwitcher.language_switcher
-          urls={%{"en" => ~p"/en/about", "fr" => ~p"/fr/a-propos"}}
+          urls={%{en: ~p"/en/about", fr: ~p"/fr/a-propos"}}
           current={@locale}
           label="Language"
         />

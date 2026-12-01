@@ -194,7 +194,11 @@ if Code.ensure_loaded?(Phoenix.Component) do
     end
 
     defp keyword_options(options) do
-      if Keyword.keyword?(options), do: {:ok, options}, else: invalid_options(options)
+      if Keyword.keyword?(options) do
+        {:ok, options}
+      else
+        invalid_options(options)
+      end
     end
 
     @doc false
@@ -293,16 +297,23 @@ if Code.ensure_loaded?(Phoenix.Component) do
       UnknownMarkupError.exception(tag: name, known: components |> Map.keys() |> Enum.sort())
     end
 
-    defp source_text(msgid) when is_binary(msgid), do: msgid
-    defp source_text(_msgid), do: ""
+    defp source_text(msgid) when is_binary(msgid) do
+      msgid
+    end
+
+    defp source_text(_msgid) do
+      ""
+    end
 
     defp log_render_error(exception, msgid) do
       require Logger
 
       message =
-        if msgid,
-          do: "#{Exception.message(exception)} in message #{inspect(msgid)}",
-          else: Exception.message(exception)
+        if msgid do
+          "#{Exception.message(exception)} in message #{inspect(msgid)}"
+        else
+          Exception.message(exception)
+        end
 
       Logger.warning("Localize.HTML.Message: " <> message)
     end
