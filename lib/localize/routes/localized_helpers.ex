@@ -12,11 +12,30 @@ defmodule Localize.Routes.LocalizedHelpers do
   @known_suffixes ["path", "url"]
 
   @doc """
-  For a given set of routes, define a LocalizedHelpers
-  module that implements localized helpers.
+  Defines the `LocalizedHelpers` module of a router from its routes.
+
+  `use Localize.Routes` calls it before the router compiles; an application
+  does not call it.
+
+  ### Arguments
+
+  * `env` is the router's `t:Macro.Env.t/0`.
+
+  * `routes` is the router's routes, each with its expressions.
+
+  * `options` is a keyword list of options.
+
+  ### Options
+
+  * `:docs` is the moduledoc of the generated module, or `false` for none.
+    The default is `true`.
+
+  ### Returns
+
+  * The result of defining the module, as `Module.create/3` returns it.
 
   """
-  def define(env, routes, opts \\ []) do
+  def define(env, routes, options \\ []) do
     localized_helper_module = Module.concat([env.module, LocalizedHelpers])
     helper_module = Module.concat([env.module, Helpers])
     gettext_backend = Module.get_attribute(env.module, :_gettext_backend)
@@ -28,7 +47,7 @@ defmodule Localize.Routes.LocalizedHelpers do
 
     groups = Enum.group_by(routes, fn {route, _exprs} -> route.helper end)
 
-    docs = Keyword.get(opts, :docs, true)
+    docs = Keyword.get(options, :docs, true)
     route_locales = Localize.Routes.locales_from_gettext(gettext_backend)
     localized_helpers = localized_helpers(groups, route_locales)
     non_localized_helpers = non_localized_helpers(groups, helper_module)
@@ -630,15 +649,30 @@ defmodule Localize.Routes.LocalizedHelpers do
     generated `*_links` helpers. The key `"x-default"` designates the
     fallback variant and is emitted as-is.
 
-  * `options` is a keyword list passed to `Localize.HTML.Hreflang.links/2`.
+  * `options` is a keyword list of options.
+
+  ### Options
+
+  * `:canonicalize` and `:invalid` are as for `Localize.HTML.Hreflang.links/2`.
 
   ### Returns
 
   * `{:ok, safe}` where `safe` is rendered HTML, or
 
-  * `{:error, exception}`.
+  * `{:error, exception}` when a URL is not fully qualified, a locale is not
+    recognised, or an option is not valid.
 
   Anything other than a map, such as `nil`, generates no links.
+
+  ### Examples
+
+      iex> {:ok, links} =
+      ...>   Localize.Routes.LocalizedHelpers.hreflang_links(%{
+      ...>     "en" => "https://example.com/",
+      ...>     "fr" => "https://example.com/fr/"
+      ...>   })
+      iex> Phoenix.HTML.safe_to_string(links)
+      ~s(<link href="https://example.com/" hreflang="en" rel="alternate">\\n<link href="https://example.com/fr/" hreflang="fr" rel="alternate">)
 
   """
   @spec hreflang_links(%{locale_name() => url()} | term(), keyword()) ::

@@ -1,6 +1,8 @@
 defmodule Localize.HTML.Month.Test do
   use ExUnit.Case
 
+  doctest Localize.HTML.Month
+
   @moduledoc """
   Covers month option labels when a non-default calendar module is requested.
 

@@ -2,7 +2,19 @@
 
 Work planned for `localize_web`. Design documents, when a task needs one, live under `plans/`; shipped changes are described in the [CHANGELOG](CHANGELOG.md).
 
+## Open
+
+* [ ] **An HTML helper option whose value is a list raises** — the `select/3` helpers pass unknown options to the tag as attributes, so `Territory.select(:f, :t, only: [:AU])` raises an `ArgumentError` in `phoenix_html` (rule 2). Found in the 1.7.0 release review.
+
+* [ ] **Derive a year's months from `Month`'s `:year`** — `:year` is validated but unused, so a Hebrew leap year needs an explicit `:months`; the default could be the calendar's months in that year. Documented as unused for 1.7.0.
+
+* [ ] **Function and `if` keyword forms** — 62 `, do:` sites in `lib` and 51 in `test` and `mix.exs` break the house style's block form; no check enforces it.
+
+* [ ] **Template docs for the `Localize.HTML` delegates and the generated helpers** — the 13 `defdelegate`s in `Localize.HTML` and the `path/2`, `url/1`, `static_*` helpers a router's `LocalizedHelpers` gets have one-line docs without Arguments, Returns or Examples.
+
 ## Deferred
+
+* [ ] **Key the `*_links` maps by language tag** — the generated `*_links` helpers return a map keyed by locale strings (`"it-CH"`), which rule 13 forbids for locale data; changing the key breaks callers, so it waits for 2.0.
 
 * [ ] **Call PutLocale's site lookups with a request** — `PutLocale` calls `:supported`, `:default` and `:from` functions with `(conn, options)` while `LocalePrefix` calls its functions with a `Localize.Routes.Request`, so a site writes each lookup twice. Decided 2026-11-29 for 2.0: call them with a `Request`; `{Module, function}` sources keep the `conn`. Until then the guides show the `Request.from_conn/1` adapter. Mishka gap 28.
 

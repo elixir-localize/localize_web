@@ -44,6 +44,8 @@ All notable changes to this project will be documented in this file. This projec
 
 * The `:supported` documentation of `Localize.AcceptLanguage.best_match/2`, `Localize.Plug.PutLocale` and `Localize.Plug.AcceptLanguage` said the entry that matched is returned; it is that entry's validated language tag, as the code has always returned.
 
+* The `select/3` specs of the HTML helpers accept an atom form name and `:prompt`, which Dialyzer refused in a caller, and the package no longer ships the test suite's Gettext catalogues.
+
 ## [1.6.0] — 2026-11-28
 
 ### Added

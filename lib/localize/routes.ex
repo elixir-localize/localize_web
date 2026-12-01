@@ -531,7 +531,9 @@ defmodule Localize.Routes do
 
   ### Examples
 
-      live_session :default, on_mount: [{Localize.Plug, :put_locale}] do
+      live_session :default,
+        on_mount: [Localize.Live.LocalePrefix],
+        session: {Localize.Live.LocalePrefix, :session, []} do
         locale_prefix do
           live "/", HomeLive
           live "/about", AboutLive

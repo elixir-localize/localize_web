@@ -1,4 +1,4 @@
-# HTTP Locale Discovery
+# HTTP locale discovery
 
 This guide covers detecting the user's locale from HTTP requests, persisting it in the session, and restoring it in LiveView using the plugs provided by `localize_web`.
 
@@ -10,24 +10,16 @@ Add `localize_web` and a Gettext backend to your project:
 # mix.exs
 def deps do
   [
-    {:localize_web, "~> 1.5"},
+    {:localize_web, "~> 1.7"},
     {:gettext, "~> 1.0"}
   ]
 end
 ```
 
-Define a Gettext backend if you don't already have one:
+Define a Gettext backend if you don't already have one. Give it the [ICU MessageFormat 2](https://hexdocs.pm/localize/Localize.Gettext.Interpolation.html) interpolation, so its messages are formatted by Localize with CLDR plural rules, select expressions, and number and date formatting:
 
 ```elixir
 # lib/my_app_web/gettext.ex
-defmodule MyAppWeb.Gettext do
-  use Gettext.Backend, otp_app: :my_app
-end
-```
-
-As an alternative to standard Gettext interpolation, you can configure the backend to use [ICU MessageFormat 2](https://hexdocs.pm/localize/Localize.Gettext.Interpolation.html) for richer message formatting including plural rules, select expressions, and number/date formatting:
-
-```elixir
 defmodule MyAppWeb.Gettext do
   use Gettext.Backend,
     otp_app: :my_app,
@@ -35,7 +27,7 @@ defmodule MyAppWeb.Gettext do
 end
 ```
 
-## Standalone Accept-Language Parsing
+## Standalone Accept-Language parsing
 
 The simplest way to detect a user's preferred locale is from the `Accept-Language` HTTP header sent by the browser. If that is all you need, use `Localize.Plug.AcceptLanguage`:
 
@@ -61,7 +53,7 @@ plug Localize.Plug.AcceptLanguage, no_match_log_level: :debug
 plug Localize.Plug.AcceptLanguage, no_match_log_level: nil
 ```
 
-## Full Locale Discovery with PutLocale
+## Full locale discovery with PutLocale
 
 For most applications, use `Localize.Plug.PutLocale` which checks multiple sources in priority order and sets the locale from the first match:
 
@@ -80,7 +72,7 @@ end
 
 The Localize process locale is always set via `Localize.put_locale/1`. When a `:gettext` backend (or list of backends) is provided, the locale is also set on each Gettext backend.
 
-### How Source Priority Works
+### How source priority works
 
 The `:from` option controls the order of locale source lookup. The example shows the default order, which applies when `:from` is omitted:
 
@@ -170,7 +162,7 @@ The likely subtags data gives one language for each territory, so a territory's 
 
 A locale inferred from the host is not a visitor's choice. `Localize.Plug.PutSession` stores it by default, and does not when its `:from` option leaves `:host` out (see [Storing only a locale the visitor chose](#storing-only-a-locale-the-visitor-chose)).
 
-### The :param Option
+### The :param option
 
 The `:param` option specifies the parameter name to look for in query, path, body, and cookie sources. The default is `"locale"`. For example, with `param: "lang"`, the plug will look for `?lang=fr` in query params or a `lang` path parameter.
 
@@ -188,9 +180,17 @@ plug Localize.Plug.PutLocale, gettext: [MyAppWeb.Gettext, MyOtherApp.Gettext]
 
 When omitted, only the Localize process locale is set and no Gettext locale is configured.
 
-The Gettext backend can use either the standard Gettext interpolation or the [Localize.Gettext.Interpolation](https://hexdocs.pm/localize/Localize.Gettext.Interpolation.html) module which supports ICU MessageFormat 2 (MF2). MF2 provides locale-aware plural rules, select expressions, and number/date formatting directly in your translation strings. See the [Localize.Message documentation](https://hexdocs.pm/localize/Localize.Message.html) for the full MF2 syntax reference.
+The Gettext backend uses the [Localize.Gettext.Interpolation](https://hexdocs.pm/localize/Localize.Gettext.Interpolation.html) module, which supports ICU MessageFormat 2 (MF2). MF2 provides locale-aware plural rules, select expressions, and number/date formatting directly in your translation strings. See the [Localize.Message documentation](https://hexdocs.pm/localize/Localize.Message.html) for the full MF2 syntax reference.
 
-### The Default Locale
+A backend is given the one of its known locales that the request's locale matches, so `fr-CA` sets `"fr"`. A locale that matches none of them, such as `ja` for a backend with only English and French, leaves the backend's locale as it was and logs a warning. An application that reads the Gettext locale as the current language, and translates some of its languages at runtime, sets `gettext_locale: :always`: such a locale is then set as its canonical tag, `"ja"`, with no warning, and Gettext returns each message untranslated.
+
+```elixir
+plug Localize.Plug.PutLocale, gettext: MyAppWeb.Gettext, gettext_locale: :always
+```
+
+`Localize.Plug.put_locale_from_session/2` and the `Localize.Live.LocalePrefix` hook take the same option.
+
+### The default locale
 
 When no source provides a locale, the `:default` option determines the fallback:
 
@@ -217,7 +217,7 @@ A shared cache that honours `vary: cookie` can reuse a response only for the vis
 plug Localize.Plug.PutLocale, from: [:route, :path, :query, :accept_language]
 ```
 
-Where the sources depend on the request, such as sites whose URL modes differ, `:from` is a function of the request that returns the list. It is called with the `conn` and the plug's options:
+Where the sources depend on the request, such as sites whose URL modes differ, `:from` is a function of the request that returns the list. It is called with the `conn` and the plug's options, and a `{Module, function, args}` tuple adds `args` after them:
 
 ```elixir
 plug Localize.Plug.PutLocale, from: {MyApp.Sites, :locale_sources}
@@ -268,9 +268,9 @@ plug Localize.Plug.PutLocale,
   content_language: true
 ```
 
-A request for `/fr-CA/...` matched against `["en", "fr"]` is answered with `content-language: fr`. The header is off by default. It describes the response rather than choosing it, so it adds nothing to `vary`, and most search engines rely on the page's `lang` and `hreflang` annotations instead; it is for clients and caches that read it. A later plug can replace it.
+A request for `/fr/about` is answered with `content-language: fr`. The header is off by default. It describes the response rather than choosing it, so it adds nothing to `vary`, and most search engines rely on the page's `lang` and `hreflang` annotations instead; it is for clients and caches that read it. A later plug can replace it.
 
-### Avoiding Localize Calls at Compile Time
+### Avoiding Localize calls at compile time
 
 Plug options in a Phoenix router pipeline are evaluated when the module compiles. This means any `Localize.*` function call in a plug option executes during `mix compile`, which forces the Localize application to boot inside the compiler's VM and load CLDR data into memory. On memory-constrained build environments (CI runners, Docker builders, Fly.io remote builders) this can cause the compilation to be killed with an out-of-memory error.
 
@@ -292,10 +292,10 @@ plug Localize.Plug.PutLocale,
   gettext: MyAppWeb.Gettext
 ```
 
-If you need a dynamic default that reads from application config or system environment, use an MFA tuple so evaluation is deferred to runtime (when each request is processed):
+If you need a default read from the application's configuration, use a `{Module, function}` tuple, so it is evaluated at runtime, on each request. The function is called with the `conn` and the plug's options, and returns `{:ok, locale}` with a validated `t:Localize.LanguageTag.t/0`; anything else sets no default:
 
 ```elixir
-# ✅ MFA tuple — evaluated at runtime, not compile time.
+# ✅ A function of the request — evaluated at runtime, not compile time.
 plug Localize.Plug.PutLocale,
   default: {MyAppWeb.Locale, :resolve_default},
   gettext: MyAppWeb.Gettext
@@ -303,43 +303,17 @@ plug Localize.Plug.PutLocale,
 
 ```elixir
 defmodule MyAppWeb.Locale do
-  @doc """
-  Returns the default locale at runtime by checking, in order:
-
-  1. The `:default_locale` key in the `:localize` application environment.
-  2. The system `LANG` environment variable (parsed to a BCP-47 tag).
-  3. Falls back to `:en`.
-
-  """
-  def resolve_default do
-    Application.get_env(:localize, :default_locale) ||
-      parse_system_lang() ||
-      :en
-  end
-
-  defp parse_system_lang do
-    case System.get_env("LANG") do
-      nil ->
-        nil
-
-      lang ->
-        # "en_US.UTF-8" → "en_US", which Localize validates as en-US; "C" / "POSIX" → nil
-        lang
-        |> String.split(".")
-        |> hd()
-        |> case do
-          "C" -> nil
-          "POSIX" -> nil
-          tag -> tag
-        end
-    end
+  def resolve_default(_conn, _options) do
+    :my_app
+    |> Application.get_env(:default_locale, :en)
+    |> Localize.validate_locale()
   end
 end
 ```
 
-The same principle applies anywhere a `Localize.*` function appears in module attributes, `@` attributes, or macro arguments that are evaluated at compile time — use static values or MFA tuples instead.
+The same principle applies anywhere a `Localize.*` function appears in module attributes, `@` attributes, or macro arguments that are evaluated at compile time — use static values or `{Module, function}` tuples instead.
 
-## All Locale Sources
+## All locale sources
 
 Beyond the common sources shown above, `Localize.Plug.PutLocale` supports these additional sources in the `:from` list:
 
@@ -357,7 +331,7 @@ Beyond the common sources shown above, `Localize.Plug.PutLocale` supports these 
 
 * `{Module, function, args}` — calls `Module.function(conn, options, ...args)` and expects `{:ok, locale}` on success.
 
-### Custom Locale Resolution Example
+### Custom locale resolution example
 
 ```elixir
 defmodule MyAppWeb.LocaleResolver do
@@ -377,7 +351,7 @@ plug Localize.Plug.PutLocale,
   gettext: MyAppWeb.Gettext
 ```
 
-## Persisting Locale in the Session
+## Persisting locale in the session
 
 `Localize.Plug.PutSession` saves the discovered locale to the session so it persists across requests. It should always be placed after `Localize.Plug.PutLocale` in the plug pipeline:
 
@@ -425,7 +399,7 @@ end
 
 An `on_mount` callback reads the same key with `Localize.Plug.put_locale_from_session(session, session_key: "admin_locale")`, and `Localize.Routes.localize_live_session/3` takes a `:session_key` for localized live routes. `Localize.Plug.PutLocale.get_session_key/1` returns the key a request used.
 
-## LiveView Integration
+## LiveView integration
 
 In LiveView, the HTTP plug pipeline runs only on the initial page load. For subsequent live navigation, the locale must be restored from the session in the `on_mount` callback:
 
@@ -512,7 +486,7 @@ A root layout is rendered once per HTTP request. A live session whose pages chan
 
 Localized routes made by `Localize.Routes.localize_live_session/3` need neither the element nor a hook, since a navigation to another locale there is a full page load. `Localize.HTML.Document.attributes/1` returns `{:ok, [lang: "fa", dir: "rtl"]}` for a template of your own.
 
-## Accessing the Locale in Controllers and Views
+## Accessing the locale in controllers and views
 
 After the plug pipeline runs, the locale is available in several ways:
 
@@ -524,7 +498,7 @@ locale = Localize.Plug.PutLocale.get_locale(conn)
 locale = Localize.get_locale()
 ```
 
-## Putting It All Together
+## Putting it all together
 
 A typical Phoenix application plug pipeline for full localization support:
 

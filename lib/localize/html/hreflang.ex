@@ -42,7 +42,7 @@ defmodule Localize.HTML.Hreflang do
 
   * `alternates` is a map of locale to fully-qualified URL. A locale may be
     any term `Localize.validate_locale/1` accepts, or the string `"x-default"`
-    to designate the fallback variant.
+    to designate the fallback variant. `nil` is an empty set.
 
   * `options` is a keyword list of options.
 

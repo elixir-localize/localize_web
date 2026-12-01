@@ -12,6 +12,7 @@ defmodule Localize.HTML.Subdivision do
           | {:collator, function()}
           | {:mapper, (subdivision() -> String.t())}
           | {:selected, atom() | binary()}
+          | {:prompt, String.t()}
           | {:full_codes, boolean()}
         ]
 
@@ -104,7 +105,7 @@ defmodule Localize.HTML.Subdivision do
 
   ### Options
 
-  See `Localize.HTML.Subdivision.select/3` for options.
+  * `:territory`, `:locale`, `:full_codes`, `:collator` and `:mapper` are as for `Localize.HTML.Subdivision.select/3`.
 
   ### Returns
 

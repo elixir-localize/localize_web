@@ -1,4 +1,4 @@
-# MF2 Messages in HEEx
+# MF2 messages in HEEx
 
 This guide covers writing ICU MessageFormat 2 (MF2) messages in Phoenix templates. Three tools are available, in increasing order of HEEx-specificity:
 
@@ -85,13 +85,13 @@ The `.po` msgid is the MF2-canonical form with `{$name}` placeholders, so transl
 
 Binding names are derived from the interpolated expression:
 
-| Source                  | Derived key       |
-| ----------------------- | ----------------- |
-| `#{name}`               | `name`            |
-| `#{@count}`             | `count`           |
-| `#{user.name}`          | `user_name`       |
-| `#{String.upcase(x)}`   | `string_upcase`   |
-| `#{total = a + b}`      | `total`           |
+| Source | Derived key |
+|---|---|
+| `#{name}` | `name` |
+| `#{@count}` | `count` |
+| `#{user.name}` | `user_name` |
+| `#{String.upcase(x)}` | `string_upcase` |
+| `#{total = a + b}` | `total` |
 
 The explicit `key = expr` form always wins and is the way to disambiguate when two expressions would derive the same key (the macro raises a compile error if you don't):
 
@@ -144,23 +144,29 @@ The `Localize.HTML.t/1` macro is the most ergonomic way to write translations in
 At compile time, the macro:
 
 1. Walks Elixir `#{expr}` interpolations and derives flat MF2 binding names (same rules as `~t`).
+
 2. Rewrites the message as canonical MF2 source with `{$name}` placeholders.
+
 3. Emits a `Gettext.Macros.dpgettext_with_backend/5` call so `mix gettext.extract` picks up the msgid.
 
 At runtime:
 
 1. The Gettext lookup returns the translated MF2 source **without** stripping markup (via an internal sentinel that bypasses the markup-stripping interpolation path).
+
 2. The translated source is walked via `Localize.Message.format_to_safe_list/3`.
+
 3. Each markup node is dispatched to a registered component (defaults documented under `<.message>` below).
 
 ### Differences from `~t`
 
-| Feature                 | `~t`              | `t/1`                              |
-| ----------------------- | ----------------- | ---------------------------------- |
-| Returns                 | `String.t()`      | `Phoenix.HTML.safe()`              |
-| Use site                | Anywhere          | HEEx `{...}` interpolation         |
-| MF2 markup              | Stripped          | Rendered as HEEx via the registry  |
-| Bindings from `@assign` | Yes (compile-time AST walk) | Yes (HEEx rewrites `@x` to `assigns.x` before the macro sees it, and the `assigns` prefix is stripped from the derived binding name) |
+| Feature | `~t` | `t/1` |
+|---|---|---|
+| Returns | `String.t()` | `Phoenix.HTML.safe()` |
+| Use site | Anywhere | HEEx `{...}` interpolation |
+| MF2 markup | Stripped | Rendered as HEEx via the registry |
+| Bindings from `@assign` | Yes | Yes |
+
+Both find the bindings at compile time. For `t/1`, HEEx rewrites `@x` to `assigns.x` before the macro sees it, and the `assigns` prefix is dropped from the derived binding name.
 
 Use `~t` when you need a plain string outside of HEEx, e.g. for error messages, page titles assigned to other variables, etc. Use `t/1` everywhere else inside templates.
 
@@ -181,8 +187,8 @@ Use `~t` when you need a plain string outside of HEEx, e.g. for error messages, 
 
 MF2 supports inline markup tags. Examples:
 
-```
-Please {#bold}read{/bold} the {#link href=|/terms|}terms{/terms}.
+```text
+Please {#bold}read{/bold} the {#link href=|/terms|}terms{/link}.
 Line one{#br/}line two.
 ```
 
@@ -190,7 +196,8 @@ Line one{#br/}line two.
 
 ```heex
 <Localize.HTML.message
-  msgid={~t"Read the #{document = "terms"} before clicking {#bold}Accept{/bold}"}
+  msgid="Read the {$document} before clicking {#bold}Accept{/bold}"
+  bindings={%{"document" => "terms"}}
 />
 ```
 
@@ -206,7 +213,7 @@ Or with attributes directly:
 
 * `:msgid` — the MF2 message string. Required.
 
-* `:bindings` — a map of variable bindings for MF2 placeholders. The default is `%{}`. When `:msgid` comes from `~t`, leave this empty — `~t` injects the bindings into the gettext call.
+* `:bindings` — a map of variable bindings for MF2 placeholders. The default is `%{}`. A `~t` result has already been formatted, with its markup stripped, so use `t/1` for a translated message with markup.
 
 * `:locale` — a locale name or language tag. The default is `Localize.get_locale/0`.
 
@@ -214,28 +221,25 @@ Or with attributes directly:
 
 ### Default markup renderers
 
-| MF2 tag           | HEEx output         |
-| ----------------- | ------------------- |
-| `bold`, `strong`  | `<strong>…</strong>` |
+| MF2 tag | HEEx output |
+|---|---|
+| `bold`, `strong` | `<strong>…</strong>` |
 | `italic`, `emphasis`, `em` | `<em>…</em>` |
-| `code`            | `<code>…</code>`    |
-| `link`            | Phoenix `<.link>` — accepts `href`, `navigate`, or `patch` MF2 attributes |
-| `br` (standalone) | `<br>`              |
+| `code` | `<code>…</code>` |
+| `link` | Phoenix `<.link>` — accepts `href`, `navigate`, or `patch` MF2 attributes |
+| `br` (standalone) | `<br>` |
 
 All literal text and binding values are HTML-escaped automatically.
 
-The `link` renderer uses Phoenix.Component's `<.link>`, so translators can
-emit same-app navigation by writing `navigate` or `patch` in the MF2 source:
+The `link` renderer uses Phoenix.Component's `<.link>`, so translators can emit same-app navigation by writing `navigate` or `patch` in the MF2 source:
 
-```
+```text
 {#link navigate=|/dashboard|}dashboard{/link}
 {#link patch=|/list?tag=urgent|}urgent items{/link}
 {#link href=|https://example.com|}external{/link}
 ```
 
-The renderer falls back to `href="#"` when none of the three attributes
-is present. `<.link>` also rejects unsafe `javascript:` and `data:`
-destinations at runtime.
+The renderer falls back to `href="#"` when none of the three attributes is present. `<.link>` also rejects unsafe `javascript:` and `data:` destinations at runtime.
 
 ### Adding custom markup tags
 
@@ -329,7 +333,7 @@ After `mix gettext.extract`, the `.pot` file contains:
 msgid "Welcome, {$user_name}"
 msgstr ""
 
-msgid "By signing up you accept our {#link href=|/terms|}terms{/link} and {#link href=|/privacy|}privacy policy{/link}."
+msgid "By signing up you accept our {#link navigate=|/terms|}terms{/link} and {#link navigate=|/privacy|}privacy policy{/link}."
 msgstr ""
 
 msgid "You have {$count} new notification(s)"

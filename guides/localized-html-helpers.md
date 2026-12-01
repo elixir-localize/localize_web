@@ -1,4 +1,4 @@
-# Localized HTML Helpers
+# Localized HTML helpers
 
 This guide covers the HTML form helpers provided by `localize_web` for generating `<select>` tags and option lists with localized display names.
 
@@ -16,7 +16,7 @@ Both return `{:error, exception}` for an invalid option, such as an unknown loca
 
 All helpers are also available through the `Localize.HTML` facade module with prefixed names (e.g., `Localize.HTML.territory_select/3`).
 
-## Territory Select
+## Territory select
 
 Displays territories with their Unicode flag emoji and localized name:
 
@@ -40,7 +40,7 @@ iex> Localize.HTML.Territory.select(:my_form, :territory, selected: :AU)
 
 * `:mapper` — a function to produce the display text for each territory. The default is `&({&1.flag <> " " <> &1.name, &1.territory_code})`.
 
-### Restricting the Territory List
+### Restricting the territory list
 
 ```elixir
 iex> Localize.HTML.Territory.select(:my_form, :territory,
@@ -49,31 +49,31 @@ iex> Localize.HTML.Territory.select(:my_form, :territory,
 ...> )
 ```
 
-### Changing the Display Style
+### Changing the display style
 
 ```elixir
 # Short names (e.g., "US" instead of "United States")
 iex> Localize.HTML.Territory.select(:my_form, :territory, style: :short)
 ```
 
-### Displaying in a Different Locale
+### Displaying in a different locale
 
 ```elixir
 # Territory names in French
 iex> Localize.HTML.Territory.select(:my_form, :territory, locale: "fr")
 ```
 
-### Getting Options Without the Select Tag
+### Getting options without the select tag
 
 ```elixir
 iex> Localize.HTML.Territory.territory_options(
 ...>   territories: [:US, :GB, :AU],
 ...>   locale: "fr"
 ...> )
-[{"🇦🇺 Australie", :AU}, {"🇬🇧 Royaume-Uni", :GB}, {"🇺🇸 États-Unis", :US}]
+[{"🇦🇺 Australie", :AU}, {"🇺🇸 États-Unis", :US}, {"🇬🇧 Royaume-Uni", :GB}]
 ```
 
-## Subdivision Select
+## Subdivision select
 
 Displays the subdivisions of a territory — US states, Canadian provinces, French regions — with their localized names:
 
@@ -99,7 +99,7 @@ CLDR writes a subdivision code as its territory followed by the ISO 3166-2 code,
 
 * `:mapper` — a function to produce the display text for each subdivision. The default is `&({&1.name, &1.subdivision_code})`.
 
-### Displaying in a Different Locale
+### Displaying in a different locale
 
 ```elixir
 # US states in Spanish
@@ -108,12 +108,12 @@ iex> Localize.HTML.Subdivision.subdivision_options(territory: :US, locale: :es)
 
 Names are sorted for the requested locale rather than by ASCII order, so accented names appear where a reader of that language expects them.
 
-### Mapping to Your Own Identifiers
+### Mapping to your own identifiers
 
 Where subdivisions are stored as foreign keys, the `:mapper` bridges the CLDR code to your own identifier:
 
 ```elixir
-ids = Repo.all(from s in State, select: {s.code, s.id}) |> Map.new()
+ids = Map.new(Repo.all(from s in State, select: {s.code, s.id}))
 
 Localize.HTML.Subdivision.select(form, :state_id,
   territory: :US,
@@ -123,13 +123,13 @@ Localize.HTML.Subdivision.select(form, :state_id,
 
 CLDR lists 57 US subdivisions — the 50 states plus DC, Puerto Rico, Guam and the other outlying areas — so a table seeded with only the 50 states leaves the rest unmapped.
 
-### Getting Options Without the Select Tag
+### Getting options without the select tag
 
 ```elixir
 iex> Localize.HTML.Subdivision.subdivision_options(territory: :CA)
 ```
 
-## Currency Select
+## Currency select
 
 Displays currencies with their code and localized name:
 
@@ -151,7 +151,7 @@ iex> Localize.HTML.Currency.select(:my_form, :currency, selected: :USD)
 
 * `:mapper` — a function to produce the display text for each currency. The default is `&({&1.code <> " - " <> &1.name, &1.code})`.
 
-### Restricting the Currency List
+### Restricting the currency list
 
 ```elixir
 iex> Localize.HTML.Currency.select(:my_form, :currency,
@@ -160,7 +160,7 @@ iex> Localize.HTML.Currency.select(:my_form, :currency,
 ...> )
 ```
 
-### Getting Options Without the Select Tag
+### Getting options without the select tag
 
 ```elixir
 iex> Localize.HTML.Currency.currency_options(
@@ -169,7 +169,7 @@ iex> Localize.HTML.Currency.currency_options(
 ...> )
 ```
 
-## Locale Select
+## Locale select
 
 Displays locales with their localized display name:
 
@@ -191,7 +191,7 @@ iex> Localize.HTML.Locale.select(:my_form, :locale, selected: "en")
 
 * `:mapper` — a function to produce the display text for each locale. Receives a map with `:display_name`, `:locale`, and `:language_tag` keys. The default is `&{&1.display_name, &1.locale}`.
 
-### Identity Mode
+### Identity mode
 
 The `:identity` locale renders each option in its own language. This is useful for language-picker UIs where users should see their own language name regardless of the current page locale:
 
@@ -205,7 +205,7 @@ iex> Localize.HTML.Locale.select(:my_form, :locale,
 
 This renders "Deutsch", "English", "français" and "日本語", each in its own language and as that language writes its own name. Each `<option>` also receives a `lang` attribute set to its locale for proper browser rendering of non-Latin scripts.
 
-### Restricting the Locale List
+### Restricting the locale list
 
 ```elixir
 iex> Localize.HTML.Locale.select(:my_form, :locale,
@@ -214,7 +214,7 @@ iex> Localize.HTML.Locale.select(:my_form, :locale,
 ...> )
 ```
 
-### Getting Options Without the Select Tag
+### Getting options without the select tag
 
 ```elixir
 iex> Localize.HTML.Locale.locale_options(
@@ -223,7 +223,7 @@ iex> Localize.HTML.Locale.locale_options(
 ...> )
 ```
 
-## Unit Select
+## Unit select
 
 Displays units of measure with their localized name:
 
@@ -247,7 +247,7 @@ iex> Localize.HTML.Unit.select(:my_form, :unit, selected: :kilogram)
 
 * `:mapper` — a function to produce the display text for each unit. Receives a `{display_name, unit_code}` tuple. The default is the identity function.
 
-### Different Display Styles
+### Different display styles
 
 ```elixir
 # Long: "kilograms"
@@ -260,13 +260,13 @@ iex> Localize.HTML.Unit.select(:my_form, :unit, style: :short, selected: :kilogr
 iex> Localize.HTML.Unit.select(:my_form, :unit, style: :narrow, selected: :kilogram)
 ```
 
-### Getting Options Without the Select Tag
+### Getting options without the select tag
 
 ```elixir
 iex> Localize.HTML.Unit.unit_options(style: :short, locale: "fr")
 ```
 
-## Month Select
+## Month select
 
 Displays month names from CLDR calendar data:
 
@@ -294,7 +294,7 @@ iex> Localize.HTML.Month.select(:my_form, :month, selected: 1)
 
 * `:mapper` — a function to produce the display text for each month. Receives a `{month_name, month_number}` tuple. The default is the identity function.
 
-### Different Display Styles
+### Different display styles
 
 ```elixir
 # Wide: "January", "February", ...
@@ -307,13 +307,13 @@ iex> Localize.HTML.Month.select(:my_form, :month, style: :abbreviated)
 iex> Localize.HTML.Month.select(:my_form, :month, style: :narrow)
 ```
 
-### Getting Options Without the Select Tag
+### Getting options without the select tag
 
 ```elixir
 iex> Localize.HTML.Month.month_options(style: :abbreviated, locale: "de")
 ```
 
-## Language Switcher
+## Language switcher
 
 `Localize.HTML.LanguageSwitcher.language_switcher/1` renders links to the same page in each of its languages. It takes the map of locale to URL that `Localize.HTML.Hreflang.links/2` takes, or a list in the order to show the languages, so a page that declares its alternates for search engines offers them to readers from the same data:
 
@@ -347,11 +347,11 @@ iex> Enum.map(entries, &{&1.name, &1.data})
 [{"Français", %{title: "Accueil"}}, {"English", %{}}]
 ```
 
-## Customizing Display with Mapper and Collator
+## Customizing display with mapper and collator
 
 All select helpers accept `:mapper` and `:collator` options for full control over display text and sort order. The default collators sort names with `Localize.Collation` in the locale they are displayed in, so accented and non-Latin names appear where a reader of that language expects them rather than in byte order, where every accented capital followed Z.
 
-### Custom Mapper
+### Custom mapper
 
 The mapper function transforms each item into a `{display_text, value}` tuple for the select options:
 
@@ -364,7 +364,7 @@ iex> Localize.HTML.Territory.select(:my_form, :territory,
 ...> )
 ```
 
-### Custom Collator
+### Custom collator
 
 The collator function receives the full list of items and returns them in the desired order:
 
@@ -377,10 +377,10 @@ iex> Localize.HTML.Territory.select(:my_form, :territory,
 ...> )
 ```
 
-### Combining Mapper and Collator
+### Combining mapper and collator
 
 ```elixir
-# Currency: show symbol + name, sorted by code
+# Currency: show code and name, sorted by code
 iex> Localize.HTML.Currency.select(:my_form, :currency,
 ...>   currencies: [:USD, :EUR, :GBP],
 ...>   mapper: fn currency ->
@@ -392,21 +392,22 @@ iex> Localize.HTML.Currency.select(:my_form, :currency,
 ...> )
 ```
 
-## Using with Phoenix Forms
+## Using with Phoenix forms
 
 The select helpers work with both Phoenix form structs and atom-based form names:
 
 ```elixir
 # With an atom form name
 Localize.HTML.Territory.select(:my_form, :territory, selected: :AU)
+```
 
-# With a Phoenix.HTML.Form struct in a template
-<.form let={f} for={@changeset} action={@action}>
-  <%= Localize.HTML.Territory.select(f, :territory, selected: :AU) %>
+```heex
+<.form :let={f} for={@changeset} action={@action}>
+  {Localize.HTML.Territory.select(f, :territory, selected: :AU)}
 </.form>
 ```
 
-## Using the Facade Module
+## Using the facade module
 
 The `Localize.HTML` facade module provides all helpers with prefixed names:
 
@@ -419,4 +420,8 @@ Localize.HTML.locale_select(form, field, options)
 Localize.HTML.locale_options(options)
 Localize.HTML.unit_select(form, field, options)
 Localize.HTML.unit_options(options)
+Localize.HTML.subdivision_select(form, field, options)
+Localize.HTML.subdivision_options(options)
+Localize.HTML.month_select(form, field, options)
+Localize.HTML.month_options(options)
 ```

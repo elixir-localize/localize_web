@@ -124,6 +124,25 @@ defmodule Localize.VerifiedRoutes do
 
   Generates a `case` expression that dispatches to the translated `~p` route for the current locale. The route path is verified at compile time against the router.
 
+  ### Arguments
+
+  * `route` is the route, a string literal that may interpolate values as `~p` does.
+
+  * `flags` are the sigil modifiers, passed on to `~p`.
+
+  ### Returns
+
+  * The path of the route translated for `Localize.get_locale/0`, a string. A locale with no translation of the route gets the default locale's route.
+
+  ### Examples
+
+      # With the locale :fr and "users" translated "users_fr"
+      ~q"/users"
+      #=> "/users_fr"
+
+      ~q"/users/\#{user.id}"
+      #=> "/users_fr/1"
+
   """
   defmacro sigil_q({:<<>>, _meta, _segments} = route, flags) do
     locale_case(quote(do: Localize.get_locale()), route, flags, [], __CALLER__)
@@ -131,6 +150,20 @@ defmodule Localize.VerifiedRoutes do
 
   @doc """
   Generates the router url with localized route verification.
+
+  ### Arguments
+
+  * `route` is a `~q` or `~p` route. Any other route is passed to `Phoenix.VerifiedRoutes.url/1`.
+
+  ### Returns
+
+  * The URL of the route, translated for the current locale when it is a `~q` route, a string.
+
+  ### Examples
+
+      # With the locale :fr
+      url(~q"/users")
+      #=> "http://localhost/users_fr"
 
   """
   defmacro url({:sigil_q, _, [{:<<>>, _meta, _segments}, _flags]} = route) do
@@ -147,6 +180,26 @@ defmodule Localize.VerifiedRoutes do
   @doc """
   Generates the router url with localized route verification from the
   connection, socket, or URI.
+
+  ### Arguments
+
+  * `conn_or_socket_or_endpoint_or_uri` is a `Plug.Conn`, a
+    `Phoenix.LiveView.Socket`, an endpoint module or a `URI` that gives the
+    URL's scheme, host and port.
+
+  * `route` is a `~q` or `~p` route. Any other route is passed to
+    `Phoenix.VerifiedRoutes.url/2`.
+
+  ### Returns
+
+  * The URL of the route, translated for the current locale when it is a
+    `~q` route, a string.
+
+  ### Examples
+
+      # With the locale :fr
+      url(conn, ~q"/users")
+      #=> "http://localhost/users_fr"
 
   """
   defmacro url(
@@ -166,6 +219,28 @@ defmodule Localize.VerifiedRoutes do
   @doc """
   Generates the router url with localized route verification from the
   connection, socket, or URI and router.
+
+  ### Arguments
+
+  * `conn_or_socket_or_endpoint_or_uri` is a `Plug.Conn`, a
+    `Phoenix.LiveView.Socket`, an endpoint module or a `URI` that gives the
+    URL's scheme, host and port.
+
+  * `router` is the router module the route is verified against.
+
+  * `route` is a `~q` or `~p` route. Any other route is passed to
+    `Phoenix.VerifiedRoutes.url/3`.
+
+  ### Returns
+
+  * The URL of the route, translated for the current locale when it is a
+    `~q` route, a string.
+
+  ### Examples
+
+      # With the locale :fr
+      url(conn, MyApp.Router, ~q"/users")
+      #=> "http://localhost/users_fr"
 
   """
   defmacro url(
@@ -274,11 +349,16 @@ defmodule Localize.VerifiedRoutes do
     when `options` is a literal keyword list. The default is every Gettext
     locale.
 
+  * `:canonicalize` and `:invalid` are passed to
+    `Localize.HTML.Hreflang.links/2`.
+
   ### Returns
 
   * `{:ok, safe}` where `safe` is rendered HTML, or
 
-  * `{:error, exception}`.
+  * `{:error, exception}` when a URL is not fully qualified, a locale is not
+    recognised, or an option is not valid, as `Localize.HTML.Hreflang.links/2`
+    returns it.
 
   ### Examples
 
@@ -343,7 +423,7 @@ defmodule Localize.VerifiedRoutes do
   ### Examples
 
       url_for(:fr, "/users")
-      #=> "http://localhost/utilisateurs"
+      #=> "http://localhost/users_fr"
 
       url_for(:de, "/comments", locales: [:en, :fr])
       #=> "http://localhost/comments"

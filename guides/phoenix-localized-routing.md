@@ -1,4 +1,4 @@
-# Phoenix Localized Routing
+# Phoenix localized routing
 
 This guide covers compile-time route localization using the `localize/1` macro and verified localized routes using the `~q` sigil.
 
@@ -10,7 +10,7 @@ Localized routing requires a Gettext backend. Path segments are translated at co
 # mix.exs
 def deps do
   [
-    {:localize_web, "~> 1.5"},
+    {:localize_web, "~> 1.7"},
     {:gettext, "~> 1.0"}
   ]
 end
@@ -25,7 +25,7 @@ defmodule MyAppWeb.Gettext do
 end
 ```
 
-## Router Configuration
+## Router configuration
 
 Add `use Localize.Routes` to your router alongside `use Phoenix.Router`:
 
@@ -58,11 +58,11 @@ The `localize/1` macro wraps standard Phoenix route macros (`get`, `post`, `put`
 
 Include `:route` in the `Localize.Plug.PutLocale` `:from` list so that the locale embedded in a matched route is automatically set for the request.
 
-## Setting Up Route Translations
+## Setting up route translations
 
 Route translations use the Gettext domain `"routes"`. Create a PO file for each locale under `priv/gettext/{locale}/LC_MESSAGES/routes.po`:
 
-```
+```text
 # priv/gettext/fr/LC_MESSAGES/routes.po
 msgid ""
 msgstr ""
@@ -75,7 +75,7 @@ msgid "users"
 msgstr "utilisateurs"
 ```
 
-```
+```text
 # priv/gettext/de/LC_MESSAGES/routes.po
 msgid ""
 msgstr ""
@@ -90,9 +90,11 @@ msgstr "benutzer"
 
 Each `msgid` is a single path segment (the text between `/` characters in the route path). After compilation, the router contains routes for each locale:
 
-* `/pages/:page` (English, the default)
-* `/pages_fr/:page` (French)
-* `/seiten/:page` (German)
+* `/pages/:page` (English, the default).
+
+* `/pages_fr/:page` (French).
+
+* `/seiten/:page` (German).
 
 If a translation is empty or missing for a given segment, the original English segment is used for that locale.
 
@@ -102,7 +104,7 @@ Each Gettext locale is validated with `Localize.validate_locale/1`, and its rout
 
 `use Localize.Routes` warns at compile time when a backend's Gettext locales collapse like this. Support a locale for each of them, or remove all but one from the backend.
 
-## Interpolating Locale Data into Paths
+## Interpolating locale data into paths
 
 Route paths can include locale interpolations using the `#{}` syntax. This is useful for URL schemes that embed the locale as a path prefix:
 
@@ -124,7 +126,7 @@ The supported interpolations are:
 
 Interpolation is resolved at compile time. The first example above generates routes like `/en/pages/:page`, `/fr/pages_fr/:page`, and `/de/seiten/:page`.
 
-## Localizing a Subset of Locales
+## Localizing a subset of locales
 
 By default, `localize/1` generates routes for all locales known to the Gettext backend. To restrict to specific locales, pass a list:
 
@@ -148,17 +150,19 @@ A route declared for some locales has no address in the others. The router's hel
 path_for(Localize.get_locale(), "/comments", locales: [:en, :fr])
 ```
 
-## Supported Route Macros
+## Supported route macros
 
 The `localize` macro supports all standard Phoenix route macros:
 
-* `get`, `post`, `put`, `patch`, `delete`, `options`, `head`, `connect`
-* `resources` (including nested resources)
-* `live`
+* `get`, `post`, `put`, `patch`, `delete`, `options`, `head` and `connect`.
+
+* `resources`, including nested resources.
+
+* `live`.
 
 Localized `live` routes belong inside `localize_live_session/3` so that a live navigation to another locale reloads the page in that locale. See "Localized live routes" in the [HTTP locale discovery guide](http-locale-discovery.md).
 
-## Nested Resources
+## Nested resources
 
 Nested resources are fully supported. Each level is localized independently:
 
@@ -172,7 +176,7 @@ localize do
 end
 ```
 
-## Localized Route Helpers
+## Localized route helpers
 
 A `LocalizedHelpers` module is generated at compile time. If your router is `MyAppWeb.Router`, the helpers are at `MyAppWeb.Router.LocalizedHelpers`.
 
@@ -197,15 +201,17 @@ To disable helper generation:
 use Localize.Routes, gettext: MyAppWeb.Gettext, helpers: false
 ```
 
-### Static and URL Helpers
+### Static and URL helpers
 
 The `LocalizedHelpers` module also delegates to the standard Phoenix helpers:
 
 * `path/2` — generates the path including any necessary prefix.
+
 * `url/1` — generates the base URL without path information.
+
 * `static_path/2`, `static_url/2`, `static_integrity/2` — static asset helpers.
 
-## Generating hreflang Links
+## Generating hreflang links
 
 The generated helpers include `*_links` functions that produce a map of locale-to-URL pairs. These are used to build `<link rel="alternate" hreflang="...">` tags for SEO:
 
@@ -219,7 +225,7 @@ iex> MyAppWeb.Router.LocalizedHelpers.hreflang_links(url_map)
 
 Place the HTML from `hreflang_links/1` in your layout's `<head>` section to help search engines discover the localized versions of your pages. It returns `{:error, exception}` rather than markup for a locale that does not resolve or a URL that is not fully qualified, both of which search engines ignore without saying so, so match on `{:ok, html}` where you render it.
 
-## Verified Localized Routes with ~q
+## Verified localized routes with ~q
 
 For compile-time verified routes, use `Localize.VerifiedRoutes` instead of `Phoenix.VerifiedRoutes`:
 
@@ -237,7 +243,7 @@ end
 
 Then use the `~q` sigil in templates and controllers:
 
-```elixir
+```heex
 <.link navigate={~q"/users"}>Users</.link>
 ```
 
@@ -264,7 +270,7 @@ iex> url(~q"/users")
 "http://localhost/utilisateurs"
 ```
 
-### Locale Interpolation in ~q
+### Locale interpolation in ~q
 
 The `~q` sigil supports the same locale interpolations as the `localize` macro:
 
@@ -283,28 +289,26 @@ Despite the syntax, `locale` is not a variable — it is a token the sigil recog
 
 `~q` also accepts a colon form — `~q"/:locale/pages/intro"` — which does the same thing. Prefer the interpolation form: it is the only one the `localize` macro accepts when *defining* routes, because in a router `:locale` is an ordinary Phoenix path parameter and is left untouched. Using the interpolation form in both places keeps route definitions and the paths that reference them written the same way.
 
-### Rendering a Path or URL in a Specific Locale
+### Rendering a path or URL in a specific locale
 
 `~q` dispatches on the *current* process locale (`Localize.get_locale/0`). When you need to render a link in a different locale at the call site — without changing the process locale — use `path_for/3` and `url_for/3`. Typical use cases are language switchers and emitting hreflang links per locale in one template pass.
 
-```elixir
+```heex
 <.link navigate={path_for(:fr, "/users")}>Français</.link>
 <.link navigate={path_for(:de, "/users")}>Deutsch</.link>
 ```
 
 The locale argument can also be a runtime expression, which is the more common form when the locale list is iterated:
 
-```elixir
-<%= for locale <- [:en, :fr, :de] do %>
-  <.link navigate={path_for(locale, "/users")}><%= locale %></.link>
-<% end %>
+```heex
+<.link :for={locale <- [:en, :fr, :de]} navigate={path_for(locale, "/users")}>{locale}</.link>
 ```
 
 `url_for/3` returns a full URL via `Phoenix.VerifiedRoutes.url/1`:
 
 ```elixir
 url_for(:fr, "/users")
-#=> "http://localhost:4000/users_fr"
+#=> "http://localhost/utilisateurs"
 ```
 
 The route argument accepts the same form as `~q` — a string literal with optional `#{...}` interpolations and `:locale` / `:language` / `:territory` substitutions.
@@ -313,21 +317,21 @@ For ad-hoc blocks where you need a whole region of code to run under a specific 
 
 ```elixir
 Localize.with_locale(:fr, fn -> ~q"/users" end)
-#=> "/users_fr"
+#=> "/utilisateurs"
 ```
 
 Use `path_for/3` for single-call locale forcing; use `Localize.with_locale/2` for whole-block temporary locale changes.
 
 For hreflang annotations there is no need to iterate the locales yourself. `hreflang_links/2` renders a route once per locale configured in the Gettext backend and returns the `<link rel="alternate" hreflang="...">` set for the page `<head>`, validating each locale and URL as `Localize.HTML.Hreflang.links/2` does:
 
-```elixir
+```heex
 <%= case hreflang_links("/users") do %>
   <% {:ok, links} -> %><%= links %>
   <% {:error, _} -> %>
 <% end %>
 ```
 
-## Inspecting Localized Routes
+## Inspecting localized routes
 
 Localized routes are stored in a `LocalizedRoutes` submodule. You can inspect them with the `phx.routes` mix task:
 

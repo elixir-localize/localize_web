@@ -117,9 +117,9 @@ defmodule Localize.AcceptLanguage do
 
   ### Returns
 
-  * `{:ok, Localize.LanguageTag.t()}` or
+  * `{:ok, Localize.LanguageTag.t()}`, or
 
-  * `{:error, exception}`: a `Localize.UnknownLocaleError` when no tag matches a supported locale, or a `Localize.InvalidValueError` when `header` is not a string or `:supported` is not a list.
+  * `{:error, exception}`: a `Localize.UnknownLocaleError` when no tag matches a supported locale, or a `Localize.InvalidValueError` when `header` is not a string, `options` is not a list or `:supported` is not a list.
 
   ### Examples
 

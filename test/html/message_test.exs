@@ -1,6 +1,8 @@
 defmodule Localize.HTML.Message.Test do
   use ExUnit.Case, async: true
 
+  doctest Localize.HTML.Message
+
   alias Localize.HTML.Message
 
   defp render(msgid, bindings \\ %{}, options \\ []) do

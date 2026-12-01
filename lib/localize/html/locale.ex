@@ -12,6 +12,8 @@ defmodule Localize.HTML.Locale do
           | {:collator, function()}
           | {:mapper, function()}
           | {:selected, atom() | binary()}
+          | {:prefer, atom()}
+          | {:prompt, String.t()}
           | {atom(), any()}
         ]
 
@@ -44,7 +46,7 @@ defmodule Localize.HTML.Locale do
 
   ### Arguments
 
-  * `form` is a `t:Phoenix.HTML.Form.t/0` form.
+  * `form` is a `t:Phoenix.HTML.Form.t/0` form, or an atom naming the form.
 
   * `field` is a `t:Phoenix.HTML.Form.field/0` field.
 
@@ -55,6 +57,8 @@ defmodule Localize.HTML.Locale do
   * `:locales` defines the list of locales to be displayed in the select tag. The default is the locales configured for Localize, `Localize.supported_locales/0`, without the root locale `und` and the world English `en-001`.
 
   * `:locale` defines the locale used to localise the display names. The default is the locale returned by `Localize.get_locale/0`. If set to `:identity` then each locale in `:locales` will be rendered in its own locale.
+
+  * `:prefer` is the name preferred for a subtag that has alternatives, as `Localize.Locale.LocaleDisplay.display_name/2` takes it: `:standard` (the default), `:short`, `:long`, `:variant`, `:stand_alone` or `:menu`. With `:short`, `en-GB` is "English (UK)".
 
   * `:collator` is a function used to sort the locales. The default sorts by display name in the CLDR collation of the display locale, `:locale`, or of the current locale for `:identity`.
 
@@ -72,11 +76,13 @@ defmodule Localize.HTML.Locale do
 
   ### Examples
 
-      iex> Localize.HTML.Locale.select(:my_form, :locale_list, selected: "en")
+      iex> Localize.HTML.Locale.select(:my_form, :locale_list, locales: ["en", "fr"], selected: "en", locale: :en)
+      ...> |> Phoenix.HTML.safe_to_string()
+      ~s(<select id="my_form_locale_list" lang="en" name="my_form[locale_list]"><option selected value="en">English</option><option value="fr">French</option></select>)
 
   """
   @spec select(
-          form :: Phoenix.HTML.Form.t(),
+          form :: Phoenix.HTML.Form.t() | atom(),
           field :: Phoenix.HTML.Form.field(),
           select_options
         ) ::
@@ -109,7 +115,9 @@ defmodule Localize.HTML.Locale do
 
   ### Options
 
-  See `Localize.HTML.Locale.select/3` for options.
+  * `:locales`, `:locale`, `:prefer`, `:collator` and `:mapper` are as for `Localize.HTML.Locale.select/3`.
+
+  * `:selected` is a locale added to the list when it is not in `:locales`.
 
   ### Returns
 
@@ -158,8 +166,6 @@ defmodule Localize.HTML.Locale do
       collator: :default,
       mapper: &{&1.display_name, &1.locale},
       selected: nil,
-      add_likely_subtags: false,
-      compound_locale: false,
       prefer: :standard
     }
   end
@@ -198,7 +204,7 @@ defmodule Localize.HTML.Locale do
     locale = Map.fetch!(options, :locale)
     collator = Map.fetch!(options, :collator)
     mapper = Map.fetch!(options, :mapper)
-    display_options = Map.take(options, [:prefer, :compound_locale]) |> Map.to_list()
+    display_options = [prefer: Map.fetch!(options, :prefer)]
 
     locales
     |> Enum.map(&display_name(&1, locale, display_options))

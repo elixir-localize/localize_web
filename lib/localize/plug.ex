@@ -11,6 +11,7 @@ defmodule Localize.Plug do
   defmodule NoSessionLocaleError do
     @moduledoc """
     Returned by `Localize.Plug.put_locale_from_session/2` when the session has no locale.
+
     """
 
     defexception message: "No locale was found in the session"
@@ -39,16 +40,19 @@ defmodule Localize.Plug do
 
   ### Returns
 
-  * `{:ok, locale}` or
+  * `{:ok, locale}`, where `locale` is the validated `t:Localize.LanguageTag.t/0`, or
 
-  * `{:error, exception}`. A session without a locale returns a
-    `Localize.Plug.NoSessionLocaleError`.
+  * `{:error, exception}`: a `Localize.Plug.NoSessionLocaleError` for a session without a locale, or the error `Localize.validate_locale/1` returns for a stored value that is not a locale.
 
   ### Examples
 
-      iex> Localize.Plug.put_locale_from_session(session)
-      iex> Localize.Plug.put_locale_from_session(session, gettext: MyApp.Gettext)
-      iex> Localize.Plug.put_locale_from_session(session, gettext: [MyApp.Gettext, MyOtherApp.Gettext])
+      iex> {:ok, locale} = Localize.Plug.put_locale_from_session(%{"localize_locale" => "fr"})
+      iex> locale.matched_locale_id
+      :fr
+
+      iex> {:error, error} = Localize.Plug.put_locale_from_session(%{})
+      iex> Exception.message(error)
+      "No locale was found in the session"
 
       # In a LiveView. A first visit has no locale in the session, so the
       # result is not matched on.

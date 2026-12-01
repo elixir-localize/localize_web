@@ -41,6 +41,7 @@ defmodule Localize.Routes.Prefix do
 
   @typedoc """
   A test of whether a page exists in a locale: a function of two arguments, or a `{Module, function}` or `{Module, function, args}` tuple whose function takes them before `args`.
+
   """
   @type exists ::
           (String.t(), Localize.LanguageTag.t() -> boolean())
@@ -49,6 +50,7 @@ defmodule Localize.Routes.Prefix do
 
   @typedoc """
   The locale of a page stored at a path with no prefix: a function of one argument, the path, or a `{Module, function}` or `{Module, function, args}` tuple whose function takes it before `args`. It returns the locale, or `nil` when no page is stored there.
+
   """
   @type unprefixed_locale ::
           (String.t() -> locale() | nil)
@@ -57,6 +59,7 @@ defmodule Localize.Routes.Prefix do
 
   @typedoc """
   Where `localized_path/3` finds the URL mode, the default locale and the supported locales: a `t:Plug.Conn.t/0` that `Localize.Plug.LocalePrefix` has run on, a LiveView socket the live hook has run on, or a map with `:mode`, `:default` and `:supported`, as `Localize.Plug.LocalePrefix.get_settings/1` returns it.
+
   """
   @type settings_source :: Plug.Conn.t() | struct() | map()
 

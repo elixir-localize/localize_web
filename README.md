@@ -39,7 +39,7 @@ Add `localize_web` to your list of dependencies in `mix.exs`:
 ```elixir
 def deps do
   [
-    {:localize_web, "~> 1.6"}
+    {:localize_web, "~> 1.7"}
   ]
 end
 ```
@@ -120,15 +120,32 @@ use Localize.VerifiedRoutes,
 
 ### HTML helpers
 
-Generate localized select tags in your templates:
+Generate localized select tags and option lists, named in the current locale and sorted in its collation:
 
 ```elixir
-iex> Localize.HTML.Territory.select(:my_form, :territory, selected: :AU)
-iex> Localize.HTML.Currency.select(:my_form, :currency, selected: :USD)
-iex> Localize.HTML.Locale.select(:my_form, :locale, selected: "en")
+iex> Localize.put_locale(:en)
+iex> Localize.HTML.Territory.select(:my_form, :territory, territories: [:AU, :NZ], selected: :AU)
+...> |> Phoenix.HTML.safe_to_string()
+"<select id=\"my_form_territory\" name=\"my_form[territory]\"><option selected value=\"AU\">🇦🇺 Australia</option><option value=\"NZ\">🇳🇿 New Zealand</option></select>"
+iex> Localize.HTML.Currency.currency_options(currencies: [:USD, :EUR, :JPY])
+[{"EUR - Euro", "EUR"}, {"JPY - Japanese Yen", "JPY"}, {"USD - US Dollar", "USD"}]
+iex> Localize.HTML.Locale.locale_options(locales: ["en", "fr", "de"])
+[{"English", "en"}, {"French", "fr"}, {"German", "de"}]
 ```
 
 ## Documentation
+
+* **[HTTP locale discovery](https://hexdocs.pm/localize_web/http-locale-discovery.html)** — finding the visitor's locale, keeping it in the session, and restoring it in LiveView.
+
+* **[Phoenix localized routing](https://hexdocs.pm/localize_web/phoenix-localized-routing.html)** — routes translated at compile time with `localize/1`, and verified localized routes with `~q`.
+
+* **[Runtime locale routing](https://hexdocs.pm/localize_web/runtime-locale-routing.html)** — `/about` beside `/fr/about`, with the locale decided at runtime.
+
+* **[Localized HTML helpers](https://hexdocs.pm/localize_web/localized-html-helpers.html)** — select tags and option lists for currencies, territories, subdivisions, locales, units and months, and the language switcher.
+
+* **[MF2 messages in HEEx](https://hexdocs.pm/localize_web/mf2-messages-in-heex.html)** — the `~t` sigil, the `t/1` macro and the `<.message>` component.
+
+* **[Usage rules](https://hexdocs.pm/localize_web/usage-rules.html)** — conventions for coding agents that use `localize_web`.
 
 Full documentation is available on [HexDocs](https://hexdocs.pm/localize_web).
 
@@ -140,4 +157,4 @@ Full documentation is available on [HexDocs](https://hexdocs.pm/localize_web).
 
 ## License
 
-Localize Web is released under the Apache License 2.0; see [LICENSE.md](https://github.com/elixir-localize/localize_web/blob/v1.6.0/LICENSE.md).
+Localize Web is released under the Apache License 2.0; see [LICENSE.md](https://github.com/elixir-localize/localize_web/blob/v1.7.0/LICENSE.md).

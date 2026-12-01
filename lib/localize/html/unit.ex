@@ -12,6 +12,7 @@ defmodule Localize.HTML.Unit do
           | {:collator, function()}
           | {:mapper, (tuple() -> String.t())}
           | {:selected, atom() | binary()}
+          | {:prompt, String.t()}
           | {:style, :long | :short | :narrow}
         ]
 
@@ -26,7 +27,7 @@ defmodule Localize.HTML.Unit do
 
   ### Arguments
 
-  * `form` is a `t:Phoenix.HTML.Form.t/0` form.
+  * `form` is a `t:Phoenix.HTML.Form.t/0` form, or an atom naming the form.
 
   * `field` is a `t:Phoenix.HTML.Form.field/0` field.
 
@@ -56,11 +57,13 @@ defmodule Localize.HTML.Unit do
 
   ### Examples
 
-      iex> Localize.HTML.Unit.select(:my_form, :unit, selected: :foot)
+      iex> Localize.HTML.Unit.select(:my_form, :unit, units: [:foot, :meter], selected: :foot, locale: :en)
+      ...> |> Phoenix.HTML.safe_to_string()
+      ~s(<select id="my_form_unit" name="my_form[unit]"><option selected value="foot">feet</option><option value="meter">meters</option></select>)
 
   """
   @spec select(
-          form :: Phoenix.HTML.Form.t(),
+          form :: Phoenix.HTML.Form.t() | atom(),
           field :: Phoenix.HTML.Form.field(),
           select_options
         ) ::
@@ -91,7 +94,7 @@ defmodule Localize.HTML.Unit do
 
   ### Options
 
-  See `Localize.HTML.Unit.select/3` for options.
+  * `:units`, `:style`, `:locale`, `:collator` and `:mapper` are as for `Localize.HTML.Unit.select/3`.
 
   ### Returns
 

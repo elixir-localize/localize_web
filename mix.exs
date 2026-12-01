@@ -1,7 +1,7 @@
 defmodule LocalizeWeb.MixProject do
   use Mix.Project
 
-  @version "1.6.0"
+  @version "1.7.0"
 
   def project do
     [
@@ -41,7 +41,7 @@ defmodule LocalizeWeb.MixProject do
     [
       licenses: ["Apache-2.0"],
       links: links(),
-      files: ~w(lib priv guides mix.exs README.md usage-rules.md LICENSE.md CHANGELOG.md)
+      files: ~w(lib guides mix.exs README.md usage-rules.md LICENSE* CHANGELOG.md)
     ]
   end
 

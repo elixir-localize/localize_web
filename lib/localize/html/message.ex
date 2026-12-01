@@ -59,6 +59,16 @@ if Code.ensure_loaded?(Phoenix.Component) do
     alias Phoenix.HTML
 
     defmodule UnknownMarkupError do
+      @moduledoc """
+      Returned by `Localize.HTML.Message.render_to_safe/3`, and logged by the
+      `<.message>` component, when a message uses a markup name that no
+      renderer is registered for.
+
+      Its `:tag` is the unknown name and `:known` the names that are
+      registered.
+
+      """
+
       defexception [:tag, :known]
 
       def message(%{tag: tag, known: known}) do
@@ -131,7 +141,23 @@ if Code.ensure_loaded?(Phoenix.Component) do
     going through HEEx. Useful for unit-testing markup output and for
     composing rendered messages into Phoenix.HTML pipelines.
 
-    Accepts the same options as the component, passed as a keyword list.
+    ### Arguments
+
+    * `msgid` is the MF2 message string.
+
+    * `bindings` is a map or keyword list of variable bindings for the
+      message's placeholders.
+
+    * `options` is a keyword list of options.
+
+    ### Options
+
+    * `:locale` is a locale name or `t:Localize.LanguageTag.t/0`. The
+      default is `Localize.get_locale/0`.
+
+    * `:components` is a map of `%{markup_name => renderer_fun}` that
+      overrides the defaults and the application's configuration for this
+      render only. The default is `%{}`.
 
     ### Returns
 
@@ -139,6 +165,17 @@ if Code.ensure_loaded?(Phoenix.Component) do
 
     * `{:error, exception}` when the message cannot be formatted or uses
       an unknown markup name (`Localize.HTML.Message.UnknownMarkupError`).
+
+    ### Examples
+
+        iex> Localize.HTML.Message.render_to_safe("Read {#bold}this{/bold}, {$name}", %{"name" => "Kip"}, locale: :en)
+        ...> |> Phoenix.HTML.safe_to_string()
+        "Read <strong>this</strong>, Kip"
+
+        iex> {:error, error} = Localize.HTML.Message.render_to_safe("Hello {#weird}there{/weird}", %{})
+        iex> error.tag
+        "weird"
+
     """
     @spec render_to_safe(String.t(), map() | keyword(), keyword()) ::
             HTML.safe() | {:error, Exception.t()}
@@ -309,6 +346,17 @@ if Code.ensure_loaded?(Phoenix.Component) do
             Localize.HTML.Message.default_components(),
             %{"user" => &MyAppWeb.MF2.user/1}
           )
+
+    ### Returns
+
+    * A map of markup name to renderer function, each taking the markup's
+      assigns and returning rendered HEEx.
+
+    ### Examples
+
+        iex> components = Localize.HTML.Message.default_components()
+        iex> Enum.sort(Map.keys(components))
+        ["bold", "br", "code", "em", "emphasis", "italic", "link", "strong"]
 
     """
     @spec default_components() :: %{String.t() => (map() -> Phoenix.LiveView.Rendered.t())}

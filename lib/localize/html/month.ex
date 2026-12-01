@@ -15,6 +15,7 @@ defmodule Localize.HTML.Month do
           | {:collator, function()}
           | {:mapper, function()}
           | {:selected, pos_integer()}
+          | {:prompt, String.t()}
         ]
 
   alias Localize.HTML.Options
@@ -28,7 +29,7 @@ defmodule Localize.HTML.Month do
 
   ### Arguments
 
-  * `form` is a `t:Phoenix.HTML.Form.t/0` form.
+  * `form` is a `t:Phoenix.HTML.Form.t/0` form, or an atom naming the form.
 
   * `field` is a `t:Phoenix.HTML.Form.field/0` field.
 
@@ -36,11 +37,11 @@ defmodule Localize.HTML.Month do
 
   ### Options
 
-  * `:months` defines the list of month numbers, from 1 to 13, to be displayed. The default is `1..12`.
+  * `:months` defines the list of month numbers, from 1 to 13, to be displayed. The default is the twelve months, `[1, 2, ..., 12]`.
 
   * `:calendar` is the calendar module whose month names are shown, as `Localize.Calendar.months/2` takes it. The default is `Calendar.ISO`, which shows Gregorian names. Anything `Localize.Calendar.validate_calendar/1` refuses, including a CLDR calendar type such as `:hebrew`, returns an error.
 
-  * `:year` is the year from which the number of months is derived. The default is the current year.
+  * `:year` is an integer year. It is validated but does not yet change the months shown: give `:months` for a year with a thirteenth month. The default is the current year.
 
   * `:locale` defines the locale used to localise the month names. The default is the locale returned by `Localize.get_locale/0`.
 
@@ -62,11 +63,13 @@ defmodule Localize.HTML.Month do
 
   ### Examples
 
-      iex> Localize.HTML.Month.select(:my_form, :month, selected: 1)
+      iex> Localize.HTML.Month.select(:my_form, :month, months: [1, 2], selected: 1, locale: :en)
+      ...> |> Phoenix.HTML.safe_to_string()
+      ~s(<select id="my_form_month" name="my_form[month]"><option selected value="1">January</option><option value="2">February</option></select>)
 
   """
   @spec select(
-          form :: Phoenix.HTML.Form.t(),
+          form :: Phoenix.HTML.Form.t() | atom(),
           field :: Phoenix.HTML.Form.field(),
           select_options
         ) :: Phoenix.HTML.safe() | {:error, Exception.t()}
@@ -93,13 +96,21 @@ defmodule Localize.HTML.Month do
 
   ### Options
 
-  See `Localize.HTML.Month.select/3` for options.
+  * `:months`, `:calendar`, `:year`, `:locale`, `:style`, `:collator` and `:mapper` are as for `Localize.HTML.Month.select/3`.
 
   ### Returns
 
   * A list of `{month_name, month_number}` tuples, or
 
   * `{:error, exception}` when an option is invalid, or `Localize.Calendar.months/2` returns an error.
+
+  ### Examples
+
+      iex> Localize.HTML.Month.month_options(months: [1, 2, 3], locale: :fr)
+      [{"janvier", 1}, {"février", 2}, {"mars", 3}]
+
+      iex> Localize.HTML.Month.month_options(months: [1, 2], style: :abbreviated, locale: :en)
+      [{"Jan", 1}, {"Feb", 2}]
 
   """
   @spec month_options(select_options) :: list(tuple()) | {:error, Exception.t()}

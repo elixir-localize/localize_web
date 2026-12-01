@@ -12,6 +12,7 @@ defmodule Localize.HTML.Territory do
           | {:collator, function()}
           | {:mapper, (territory() -> String.t())}
           | {:selected, atom() | binary()}
+          | {:prompt, String.t()}
           | {:style, :standard | :short | :variant}
         ]
 
@@ -34,7 +35,7 @@ defmodule Localize.HTML.Territory do
 
   ### Arguments
 
-  * `form` is a `t:Phoenix.HTML.Form.t/0` form.
+  * `form` is a `t:Phoenix.HTML.Form.t/0` form, or an atom naming the form.
 
   * `field` is a `t:Phoenix.HTML.Form.field/0` field.
 
@@ -64,11 +65,13 @@ defmodule Localize.HTML.Territory do
 
   ### Examples
 
-      iex> Localize.HTML.Territory.select(:my_form, :territory, selected: :AU)
+      iex> Localize.HTML.Territory.select(:my_form, :territory, territories: [:AU, :NZ], selected: :AU, locale: :en)
+      ...> |> Phoenix.HTML.safe_to_string()
+      ~s(<select id="my_form_territory" name="my_form[territory]"><option selected value="AU">🇦🇺 Australia</option><option value="NZ">🇳🇿 New Zealand</option></select>)
 
   """
   @spec select(
-          form :: Phoenix.HTML.Form.t(),
+          form :: Phoenix.HTML.Form.t() | atom(),
           field :: Phoenix.HTML.Form.field(),
           select_options
         ) ::
@@ -104,7 +107,7 @@ defmodule Localize.HTML.Territory do
 
   ### Options
 
-  See `Localize.HTML.Territory.select/3` for options.
+  * `:territories`, `:style`, `:locale`, `:collator` and `:mapper` are as for `Localize.HTML.Territory.select/3`.
 
   ### Returns
 

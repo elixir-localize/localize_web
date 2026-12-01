@@ -1,6 +1,8 @@
 defmodule Localize.Plug.LiveSessionLocaleTest do
   use ExUnit.Case, async: true
 
+  doctest Localize.Plug
+
   import Plug.Test
 
   alias Localize.Plug.PutLocale

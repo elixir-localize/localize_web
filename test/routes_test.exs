@@ -11,6 +11,8 @@ end
 
 defmodule Localize.Routes.Test do
   use ExUnit.Case
+  doctest Localize.Routes.LocalizedHelpers, only: [hreflang_links: 2]
+
   import Plug.Test
   import Localize.Route.TestHelper
 

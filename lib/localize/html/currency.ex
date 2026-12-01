@@ -12,6 +12,7 @@ defmodule Localize.HTML.Currency do
           | {:collator, function()}
           | {:mapper, (Localize.Currency.t() -> String.t())}
           | {:selected, atom() | binary()}
+          | {:prompt, String.t()}
         ]
 
   alias Localize.HTML.Options
@@ -23,7 +24,7 @@ defmodule Localize.HTML.Currency do
 
   ### Arguments
 
-  * `form` is a `t:Phoenix.HTML.Form.t/0` form.
+  * `form` is a `t:Phoenix.HTML.Form.t/0` form, or an atom naming the form.
 
   * `field` is a `t:Phoenix.HTML.Form.field/0` field.
 
@@ -51,11 +52,13 @@ defmodule Localize.HTML.Currency do
 
   ### Examples
 
-      iex> Localize.HTML.Currency.select(:my_form, :currency, selected: :USD)
+      iex> Localize.HTML.Currency.select(:my_form, :currency, currencies: [:USD, :EUR], selected: :USD, locale: :en)
+      ...> |> Phoenix.HTML.safe_to_string()
+      ~s(<select id="my_form_currency" name="my_form[currency]"><option value="EUR">EUR - Euro</option><option selected value="USD">USD - US Dollar</option></select>)
 
   """
   @spec select(
-          form :: Phoenix.HTML.Form.t(),
+          form :: Phoenix.HTML.Form.t() | atom(),
           field :: Phoenix.HTML.Form.field(),
           select_options
         ) ::
@@ -91,7 +94,7 @@ defmodule Localize.HTML.Currency do
 
   ### Options
 
-  See `Localize.HTML.Currency.select/3` for options.
+  * `:currencies`, `:locale`, `:collator` and `:mapper` are as for `Localize.HTML.Currency.select/3`.
 
   ### Returns
 

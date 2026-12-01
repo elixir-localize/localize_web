@@ -81,7 +81,7 @@ defmodule Localize.Plug.PutLocale do
     >
     > When the plug reads `:session` or `:cookie` the response carries `vary: cookie`, and a shared cache that honours it can reuse the response only for the visitor it was made for. The default list reads the session for every request with no locale in its URL. An application with a shared cache in front of its pages leaves `:session` and `:cookie` out of this list. Setting `vary: false` with either still in the list is no substitute: the cache then serves one visitor's language to another.
 
-  * `:default` is the default locale to set if no locale is found by other configured methods. It can be a string like `"en"` or a `Localize.LanguageTag` struct. It may also be `:none` to indicate that no locale is to be set by default. Lastly, it may also be a `{Module, function, args}` or `{Module, function}` tuple. The default is `Localize.default_locale/0` (resolved at runtime, not compile time).
+  * `:default` is the default locale to set if no locale is found by other configured methods. It can be a string like `"en"` or a `Localize.LanguageTag` struct. It may also be `:none` to indicate that no locale is to be set by default. Lastly, it may be a `{Module, function}` or `{Module, function, args}` tuple, whose function is called at runtime with the `conn` and the plug's options, followed by `args`, and returns `{:ok, locale}` with a validated `t:Localize.LanguageTag.t/0`; anything else sets no default. The default is `Localize.default_locale/0` (resolved at runtime, not compile time).
 
   * `:generic_tlds` is the list of lower-case country-code domains the `:host` source treats as generic, and takes no locale from, as for `locale_from_host/2`. The default is `#{inspect(@generic_use_cctlds)}`.
 
@@ -447,9 +447,9 @@ defmodule Localize.Plug.PutLocale do
 
   ### Returns
 
-  * `{:ok, Localize.LanguageTag.t()}`,
+  * `{:ok, Localize.LanguageTag.t()}`, or
 
-  * `{:error, reason}`, or
+  * `{:error, exception}` when the territory's likely language and the territory do not make a valid locale, or
 
   * `nil` when the host has no country-code top-level domain that names a
     territory (steps 2 and 3 above), or `host` is not a string.

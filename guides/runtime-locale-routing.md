@@ -274,7 +274,7 @@ iex> Localize.Routes.Prefix.path("/fr/about?page=2", :de, [mode: :prefix_all] ++
 
 In a template, `Localize.Routes.Prefix.localized_path/3` gives a verified route's address in the request's locale, or another, by the settings the plug or the hook resolved, so a site whose settings are functions of the request repeats none of them. It returns a string; a path it cannot localize is logged and returned as it is.
 
-```elixir
+```heex
 <.link navigate={Localize.Routes.Prefix.localized_path(@socket, ~p"/about")}>About</.link>
 <.link href={Localize.Routes.Prefix.localized_path(@conn, ~p"/about", :de)}>Deutsch</.link>
 ```
@@ -308,7 +308,7 @@ iex> Enum.map(entries, &{&1.name, &1.url, &1.current?})
 
 Render the switcher with `navigate`, so a LiveView remounts in the chosen language:
 
-```elixir
+```heex
 <Localize.HTML.LanguageSwitcher.language_switcher urls={@urls} navigate label="Language" />
 ```
 
