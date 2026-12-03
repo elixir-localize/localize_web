@@ -105,6 +105,7 @@ defmodule LocalizeWeb.MixProject do
           Localize.HTML.Unit,
           Localize.HTML.Month,
           Localize.HTML.Message,
+          Localize.HTML.Message.UnknownMarkupError,
           Localize.HTML.Hreflang,
           Localize.HTML.Document,
           Localize.HTML.LanguageSwitcher,

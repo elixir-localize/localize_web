@@ -497,9 +497,12 @@ defmodule Localize.Routes.Prefix do
     visitor = visitor_entry(context)
     candidates = Enum.uniq_by([visitor, context.default], & &1.canonical_locale_id)
 
-    case Enum.find(candidates, &exists?(context.exists, context.page, &1)) do
-      nil -> {:serve, visitor}
-      entry -> redirect(entry, context.rest)
+    entry = Enum.find(candidates, &exists?(context.exists, context.page, &1))
+
+    if is_nil(entry) do
+      {:serve, visitor}
+    else
+      redirect(entry, context.rest)
     end
   end
 

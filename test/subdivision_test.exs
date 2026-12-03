@@ -32,7 +32,7 @@ defmodule Localize.HTML.SubdivisionTest do
       # Note a stripped code may legitimately equal its own prefix: Belize's
       # `bzbz` is the Belize District, and strips to `bz`.
       for territory <- Localize.Territory.individual_territories(),
-          prefix = territory |> to_string() |> String.downcase(),
+          prefix = String.downcase(to_string(territory)),
           stripped = Subdivision.subdivision_options(territory: territory),
           full = Subdivision.subdivision_options(territory: territory, full_codes: true),
           {{_name, code}, {_same_name, full_code}} <- Enum.zip(stripped, full) do
@@ -51,7 +51,7 @@ defmodule Localize.HTML.SubdivisionTest do
     test "a territory with no subdivisions returns an empty list" do
       # :XX is a valid user-assigned territory code with no subdivisions —
       # an empty list, not an error.
-      assert Subdivision.subdivision_options(territory: :XX) == []
+      assert [] = Subdivision.subdivision_options(territory: :XX)
     end
 
     test "an invalid territory returns an error" do

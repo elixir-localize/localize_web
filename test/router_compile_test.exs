@@ -21,7 +21,12 @@ defmodule Localize.RouterCompileTest do
   end
 
   test "defines the same routes as the fixture router", %{router: router} do
-    paths = fn router -> router.__routes__() |> Enum.map(& &1.path) |> Enum.sort() end
+    paths = fn router ->
+      router.__routes__()
+      |> Enum.map(& &1.path)
+      |> Enum.sort()
+    end
+
     assert paths.(router) == paths.(MyApp.Router)
   end
 
@@ -64,6 +69,21 @@ defmodule Localize.RouterCompileTest do
     test "a verb that cannot be localized raises" do
       assert_raise ArgumentError, ~r/Invalid route for localization: forward/, fn ->
         compile_routes(~s|localize [:en] do\n forward "/x", PageController\n end|)
+      end
+    end
+
+    test "a verb route with no plug options is a compile error, as Phoenix has no get/2" do
+      for verb <- ~w(get post put patch delete options head connect) do
+        message =
+          ~s|#{verb} "/columns/:page", PageController has no plug options. | <>
+            ~s|A route in localize/1 takes them as Phoenix's #{verb}/3 does|
+
+        error =
+          assert_raise CompileError, fn ->
+            compile_routes(~s|localize "fr" do\n #{verb} "/columns/:page", PageController\n end|)
+          end
+
+        assert Exception.message(error) =~ message
       end
     end
 

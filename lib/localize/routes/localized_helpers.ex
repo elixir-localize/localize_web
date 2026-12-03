@@ -40,9 +40,16 @@ defmodule Localize.Routes.LocalizedHelpers do
 
   ### Returns
 
-  * The result of defining the module, as `Module.create/3` returns it.
+  * `{:module, module, binary, term}`, as `Module.create/3` returns it.
+
+  ### Examples
+
+  `use Localize.Routes` makes this call as the router compiles:
+
+      Localize.Routes.LocalizedHelpers.define(env, routes, docs: true)
 
   """
+  @spec define(Macro.Env.t(), list(), keyword()) :: {:module, module(), binary(), term()}
   def define(env, routes, options \\ []) do
     localized_helper_module = Module.concat([env.module, LocalizedHelpers])
     helper_module = Module.concat([env.module, Helpers])
@@ -632,35 +639,42 @@ defmodule Localize.Routes.LocalizedHelpers do
   defp href_link_helpers(routes) do
     for {helper, routes_by_locale} <- helper_by_locale(routes),
         {vars, locales} <- routes_by_locale do
-      if locales == [] do
-        quiet_vars =
-          Enum.map(vars, fn var ->
-            quote do
-              _ = unquote(var)
-            end
-          end)
+      links_helper(helper, vars, locales)
+    end
+  end
 
-        quote generated: true, location: :keep do
-          def unquote(:"#{helper}_links")(conn_or_endpoint, plug_opts, unquote_splicing(vars)) do
-            unquote_splicing(quiet_vars)
-            Map.new()
-          end
-        end
-      else
-        quote generated: true, location: :keep do
-          def unquote(:"#{helper}_links")(conn_or_endpoint, plug_opts, unquote_splicing(vars)) do
-            for locale <- unquote(Macro.escape(locales)) do
-              Localize.with_locale(locale, fn ->
-                {
-                  locale.matched_locale_id,
-                  unquote(:"#{helper}_url")(conn_or_endpoint, plug_opts, unquote_splicing(vars))
-                }
-              end)
-            end
-            |> Map.new()
-          end
-        end
+  # A route that is localized in no locale has an empty map of links.
+  defp links_helper(helper, vars, []) do
+    quiet_vars = Enum.map(vars, &quiet_var/1)
+
+    quote generated: true, location: :keep do
+      def unquote(:"#{helper}_links")(conn_or_endpoint, plug_opts, unquote_splicing(vars)) do
+        unquote_splicing(quiet_vars)
+        Map.new()
       end
+    end
+  end
+
+  defp links_helper(helper, vars, locales) do
+    url_helper = :"#{helper}_url"
+
+    quote generated: true, location: :keep do
+      def unquote(:"#{helper}_links")(conn_or_endpoint, plug_opts, unquote_splicing(vars)) do
+        Map.new(unquote(Macro.escape(locales)), fn locale ->
+          url =
+            Localize.with_locale(locale, fn ->
+              unquote(url_helper)(conn_or_endpoint, plug_opts, unquote_splicing(vars))
+            end)
+
+          {locale.matched_locale_id, url}
+        end)
+      end
+    end
+  end
+
+  defp quiet_var(var) do
+    quote do
+      _ = unquote(var)
     end
   end
 
@@ -750,14 +764,23 @@ defmodule Localize.Routes.LocalizedHelpers do
       fn {_route, exprs} -> elem(:lists.unzip(exprs.binding), 1) end,
       fn {route, _exprs} -> route.private[:localize_locale] end
     )
-    |> Enum.map(fn
-      {vars, [nil]} -> {vars, []}
-      {vars, locales} -> {vars, Enum.uniq(locales)}
-    end)
+    |> Enum.map(fn {vars, locales} -> {vars, route_locales(locales)} end)
+  end
+
+  # A route that is not localized has no locale. It can share a helper
+  # name and bindings with localized routes, such as an unlocalized
+  # `/admin/pages/:page` beside a localized `/pages/:page`, and is left out
+  # so that the `*_links` map holds only the localized routes' locales.
+  defp route_locales(locales) do
+    locales
+    |> Enum.reject(&is_nil/1)
+    |> Enum.uniq()
   end
 
   @doc false
   @dialyzer {:nowarn_function, raise_route_error: 9}
+  # The generated helpers call this with every value its message names.
+  # credo:disable-for-next-line Credo.Check.Refactor.FunctionArity
   def raise_route_error(mod, fun, arity, action, locale, helper_module, helper, routes, params) do
     cond do
       localized_fun_exists?(helper_module, helper, fun, arity) ->
@@ -778,7 +801,11 @@ defmodule Localize.Routes.LocalizedHelpers do
   end
 
   defp localized_fun_exists?(helper_module, helper, fun, arity) do
-    suffix = String.split(fun, "_") |> Enum.reverse() |> hd()
+    suffix =
+      fun
+      |> String.split("_")
+      |> List.last()
+
     helper = :"#{helper}_#{suffix}"
     function_exported?(helper_module, helper, arity)
   end

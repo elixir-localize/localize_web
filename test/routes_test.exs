@@ -200,6 +200,17 @@ defmodule Localize.Routes.Test do
       assert header =~ ~s|rel="alternate"|
     end
 
+    # The fixture's `page` helper names localized routes and one that is not
+    # localized, `/admin/pages/:page`, with the same bindings.
+    test "a *_links helper leaves out a route of its name that is not localized" do
+      conn = get(build_conn(), "/users/1")
+
+      links = MyApp.Router.LocalizedHelpers.page_links(conn, :show, "intro")
+
+      assert Enum.sort(Map.keys(links)) == [:de, :en, :fr, :"it-CH"]
+      assert {:ok, _html} = MyApp.Router.LocalizedHelpers.hreflang_links(links)
+    end
+
     test "hreflang test helper for non-localized route" do
       conn = get(build_conn(), "/not_localized/1")
 

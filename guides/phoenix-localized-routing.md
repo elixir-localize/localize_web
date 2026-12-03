@@ -217,10 +217,11 @@ The generated helpers include `*_links` functions that produce a map of locale i
 
 ```elixir
 iex> url_map = MyAppWeb.Router.LocalizedHelpers.page_links(conn, :show, "intro")
-%{en: "http://localhost/pages/intro", fr: "http://localhost/pages_fr/intro"}
+%{de: "http://localhost/seiten/intro", en: "http://localhost/pages/intro", fr: "http://localhost/pages_fr/intro"}
 
-iex> MyAppWeb.Router.LocalizedHelpers.hreflang_links(url_map)
-{:ok, {:safe, ...}}  # Generates <link href="..." rel="alternate" hreflang="..."/> tags
+iex> {:ok, html} = MyAppWeb.Router.LocalizedHelpers.hreflang_links(url_map)
+iex> Phoenix.HTML.safe_to_string(html)
+"<link href=\"http://localhost/seiten/intro\" hreflang=\"de\" rel=\"alternate\">\n<link href=\"http://localhost/pages/intro\" hreflang=\"en\" rel=\"alternate\">\n<link href=\"http://localhost/pages_fr/intro\" hreflang=\"fr\" rel=\"alternate\">"
 ```
 
 Place the HTML from `hreflang_links/1` in your layout's `<head>` section to help search engines discover the localized versions of your pages. It returns `{:error, exception}` rather than markup for a locale that does not resolve or a URL that is not fully qualified, both of which search engines ignore without saying so, so match on `{:ok, html}` where you render it.

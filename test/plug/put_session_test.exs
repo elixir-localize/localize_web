@@ -107,7 +107,7 @@ defmodule Localize.Plug.PutSessionTest do
         |> PutSession.call(session_options)
 
       session_value = get_session(conn, "localize_locale")
-      assert session_value == nil
+      assert is_nil(session_value)
     end
   end
 
@@ -162,7 +162,7 @@ defmodule Localize.Plug.PutSessionTest do
 
       assert PutLocale.get_session_key(conn) == "admin_locale"
       assert get_session(conn, "admin_locale") == "de"
-      assert get_session(conn, "localize_locale") == nil
+      assert is_nil(get_session(conn, "localize_locale"))
       assert PutSession.stored?(conn)
     end
 
@@ -315,7 +315,7 @@ defmodule Localize.Plug.PutSessionTest do
 
       assert PutLocale.get_locale(conn).matched_locale_id == :fr
       assert PutLocale.get_locale_source(conn) == :accept_language
-      assert get_session(conn, "localize_locale") == nil
+      assert is_nil(get_session(conn, "localize_locale"))
       assert conn.resp_cookies == %{}
     end
 
@@ -323,7 +323,7 @@ defmodule Localize.Plug.PutSessionTest do
       conn = visit("/", @chosen)
 
       assert PutLocale.get_locale_source(conn) == :default
-      assert get_session(conn, "localize_locale") == nil
+      assert is_nil(get_session(conn, "localize_locale"))
       assert conn.resp_cookies == %{}
 
       conn = visit("/", from: [:query, :default])
@@ -364,7 +364,7 @@ defmodule Localize.Plug.PutSessionTest do
       end
 
       assert get_session(resolved.(from: [function]), "localize_locale") == "fr"
-      assert get_session(resolved.(from: [:query]), "localize_locale") == nil
+      assert is_nil(get_session(resolved.(from: [:query]), "localize_locale"))
     end
 
     test "with the default :all, stores a locale from any source as before" do

@@ -54,6 +54,10 @@ All notable changes to this project will be documented in this file. This projec
 
 * The HTML `select/3` helpers return an error for a form, a field or an attribute option that `phoenix_html` cannot render, such as a list value, where they raised.
 
+* The generated `*_links` helpers leave out a route of the same name and bindings that is not localized, where they returned an `:error` key holding an exception.
+
+* `localize/1` refuses a verb route with no plug options, such as `get "/columns/:page", PageController`, with a `CompileError` as Phoenix does, where it made a route whose plug options were the locale's route options.
+
 ## [1.6.0] — 2026-11-28
 
 ### Added

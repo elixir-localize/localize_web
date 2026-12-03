@@ -20,7 +20,7 @@ defmodule LocalizeWebTest do
 
   test "PutLocale.get_locale returns nil when no locale set" do
     conn = Plug.Test.conn(:get, "/")
-    assert Localize.Plug.PutLocale.get_locale(conn) == nil
+    assert is_nil(Localize.Plug.PutLocale.get_locale(conn))
   end
 
   test "PutLocale.get_locale returns locale when set" do
@@ -38,8 +38,8 @@ defmodule LocalizeWebTest do
   end
 
   test "locale_from_host returns nil for generic TLDs" do
-    assert Localize.Plug.PutLocale.locale_from_host("example.com") == nil
-    assert Localize.Plug.PutLocale.locale_from_host("example.org") == nil
+    assert is_nil(Localize.Plug.PutLocale.locale_from_host("example.com"))
+    assert is_nil(Localize.Plug.PutLocale.locale_from_host("example.org"))
   end
 
   test "locale_from_host resolves country TLDs" do
@@ -48,7 +48,7 @@ defmodule LocalizeWebTest do
   end
 
   test "locale_from_host returns nil for nil" do
-    assert Localize.Plug.PutLocale.locale_from_host(nil) == nil
+    assert is_nil(Localize.Plug.PutLocale.locale_from_host(nil))
   end
 
   test "put_locale_from_session returns a NoSessionLocaleError for an empty session" do

@@ -8,7 +8,7 @@ defmodule Localize.InvalidInputTest do
   describe "Localize.AcceptLanguage" do
     test "tokenize/1 returns no tags for a header that is not a string" do
       for header <- @garbage, not is_binary(header) do
-        assert Localize.AcceptLanguage.tokenize(header) == []
+        assert [] = Localize.AcceptLanguage.tokenize(header)
       end
     end
 
@@ -37,7 +37,7 @@ defmodule Localize.InvalidInputTest do
 
       capture_log(fn ->
         for header <- @garbage ++ ["*", "zz-ZZ"] do
-          assert Localize.Plug.AcceptLanguage.best_match(header, options) == nil
+          assert is_nil(Localize.Plug.AcceptLanguage.best_match(header, options))
         end
       end)
     end
@@ -53,14 +53,14 @@ defmodule Localize.InvalidInputTest do
   describe "locale getters" do
     test "get_locale/1 returns nil for anything that is not a conn" do
       for conn <- @garbage do
-        assert Localize.Plug.PutLocale.get_locale(conn) == nil
-        assert Localize.Plug.AcceptLanguage.get_locale(conn) == nil
+        assert is_nil(Localize.Plug.PutLocale.get_locale(conn))
+        assert is_nil(Localize.Plug.AcceptLanguage.get_locale(conn))
       end
     end
 
     test "locale_from_host/1 returns nil for a host that is not a string" do
       for host <- @garbage, not is_binary(host) do
-        assert Localize.Plug.PutLocale.locale_from_host(host) == nil
+        assert is_nil(Localize.Plug.PutLocale.locale_from_host(host))
       end
     end
   end
@@ -69,7 +69,7 @@ defmodule Localize.InvalidInputTest do
     @session %{"localize_locale" => "fr"}
 
     test "returns an error for a stored locale that is not valid" do
-      for locale <- @garbage, locale != nil do
+      for locale <- @garbage, not is_nil(locale) do
         assert {:error, %{__exception__: true}} =
                  Localize.Plug.put_locale_from_session(%{"localize_locale" => locale})
       end

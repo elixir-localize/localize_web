@@ -14,6 +14,51 @@ defmodule Localize.HTML.InvalidOptionsTest do
     {Localize.HTML.Month, :month_options, :months, []}
   ]
 
+  # Options a helper does not know are attributes of the select tag. Each
+  # value phoenix_html would raise for is an error, and the shapes it takes
+  # still render.
+  @select_helpers [
+    {Localize.HTML.Currency, [currencies: [:USD]]},
+    {Localize.HTML.Locale, [locales: [:en]]},
+    {Localize.HTML.Territory, [territories: [:AU]]},
+    {Localize.HTML.Unit, [units: [:meter]]},
+    {Localize.HTML.Subdivision, [territory: :us]},
+    {Localize.HTML.Month, [months: [1]]}
+  ]
+
+  @bad_attributes [
+    only: [:AU],
+    foo: {1, 2},
+    foo: %{a: 1},
+    foo: [%{}],
+    foo: ["a" | :b],
+    foo: [256],
+    foo: {:safe, [:a]},
+    id: 3,
+    class: [%{}],
+    class: ["a" | "b"],
+    data: ["a"],
+    data: [{"bad name", "1"}],
+    data: [x: {1}],
+    prompt: {1},
+    prompt: [disabled: true],
+    prompt: [key: :not_text]
+  ]
+
+  @good_attributes [
+    class: ["a", nil, false, ["b"]],
+    data: [x: "1", y: true, nested: [z: "2"]],
+    aria: [{"label", "Pick"}],
+    title: ["iodata", ?!, {:safe, "<b>"}],
+    title: {:safe, "safe"},
+    title: ~D[2026-12-02],
+    id: "picker",
+    disabled: true,
+    hidden: nil,
+    prompt: "Choose",
+    prompt: [key: "Choose", disabled: true]
+  ]
+
   defp assert_error(result, label) do
     assert {:error, %{__exception__: true}} = result, "expected an error for #{label}"
   end
@@ -59,7 +104,10 @@ defmodule Localize.HTML.InvalidOptionsTest do
 
   test "Locale lists the locales configured for Localize by default" do
     codes =
-      Localize.HTML.Locale.locale_options(locale: :en) |> Enum.map(&elem(&1, 1)) |> Enum.sort()
+      [locale: :en]
+      |> Localize.HTML.Locale.locale_options()
+      |> Enum.map(&elem(&1, 1))
+      |> Enum.sort()
 
     # Localize 1.5 and later always list the root locale `:und` as
     # supported. It is not a language a visitor can choose, so the select
@@ -85,9 +133,12 @@ defmodule Localize.HTML.InvalidOptionsTest do
   end
 
   test "Month rejects a CLDR calendar type in place of a calendar module" do
-    for calendar <- [:hebrew, "gregorian", 42, Enum] do
+    for calendar <- [:gregorian, "gregorian", :hebrew, "islamic-umalqura", 42, Enum] do
       assert {:error, %Localize.UnknownCalendarError{}} =
                Localize.HTML.Month.month_options(calendar: calendar)
+
+      assert {:error, %Localize.UnknownCalendarError{}} =
+               Localize.HTML.Month.select(:form, :month, calendar: calendar)
     end
   end
 
@@ -123,51 +174,6 @@ defmodule Localize.HTML.InvalidOptionsTest do
              fn {_name, code} -> code == "liter" end
            )
   end
-
-  # Options a helper does not know are attributes of the select tag. Each
-  # value phoenix_html would raise for is an error, and the shapes it takes
-  # still render.
-  @select_helpers [
-    {Localize.HTML.Currency, [currencies: [:USD]]},
-    {Localize.HTML.Locale, [locales: [:en]]},
-    {Localize.HTML.Territory, [territories: [:AU]]},
-    {Localize.HTML.Unit, [units: [:meter]]},
-    {Localize.HTML.Subdivision, [territory: :us]},
-    {Localize.HTML.Month, [months: [1]]}
-  ]
-
-  @bad_attributes [
-    only: [:AU],
-    foo: {1, 2},
-    foo: %{a: 1},
-    foo: [%{}],
-    foo: ["a" | :b],
-    foo: [256],
-    foo: {:safe, [:a]},
-    id: 3,
-    class: [%{}],
-    class: ["a" | "b"],
-    data: ["a"],
-    data: [{"bad name", "1"}],
-    data: [x: {1}],
-    prompt: {1},
-    prompt: [disabled: true],
-    prompt: [key: :not_text]
-  ]
-
-  @good_attributes [
-    class: ["a", nil, false, ["b"]],
-    data: [x: "1", y: true, nested: [z: "2"]],
-    aria: [{"label", "Pick"}],
-    title: ["iodata", ?!, {:safe, "<b>"}],
-    title: {:safe, "safe"},
-    title: ~D[2026-12-02],
-    id: "picker",
-    disabled: true,
-    hidden: nil,
-    prompt: "Choose",
-    prompt: [key: "Choose", disabled: true]
-  ]
 
   describe "select/3 attributes" do
     for {module, base} <- @select_helpers do

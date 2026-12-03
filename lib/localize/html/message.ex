@@ -82,19 +82,10 @@ if Code.ensure_loaded?(Phoenix.Component) do
     @doc """
     Renders an MF2 message preserving its inline markup structure.
 
-    ### Attributes
+    ### Arguments
 
-    * `:msgid` — the MF2 message string. Required.
-
-    * `:bindings` — a map of variable bindings for MF2 placeholders.
-      The default is `%{}`.
-
-    * `:locale` — a locale name or `t:Localize.LanguageTag.t/0`.
-      The default is `Localize.get_locale/0`.
-
-    * `:components` — a map of `%{markup_name => renderer_fun}` that
-      overrides defaults and app config for this render only.
-      The default is `%{}`.
+    * `assigns` is the component's assigns, the attributes listed under
+      Attributes.
 
     ### Returns
 
@@ -107,11 +98,23 @@ if Code.ensure_loaded?(Phoenix.Component) do
         <.message msgid={~t"Click {#link href=|/home|}here{/link}"} />
 
     """
-    attr(:msgid, :string, required: true)
-    attr(:bindings, :map, default: %{})
-    attr(:locale, :any, default: nil)
-    attr(:components, :map, default: %{})
+    attr(:msgid, :string, required: true, doc: "The MF2 message string.")
 
+    attr(:bindings, :map, default: %{}, doc: "The values of the message's variables, by name.")
+
+    attr(:locale, :any,
+      default: nil,
+      doc:
+        "A locale name or `t:Localize.LanguageTag.t/0`. When it is `nil`, the locale is `Localize.get_locale/0`."
+    )
+
+    attr(:components, :map,
+      default: %{},
+      doc:
+        "A map of markup name to renderer function, which overrides the defaults and the application's configuration for this render only."
+    )
+
+    @spec message(map()) :: Phoenix.LiveView.Rendered.t()
     def message(assigns) do
       outputs =
         case walk_outputs(
@@ -294,7 +297,12 @@ if Code.ensure_loaded?(Phoenix.Component) do
     end
 
     defp unknown_markup(name, components) do
-      UnknownMarkupError.exception(tag: name, known: components |> Map.keys() |> Enum.sort())
+      known =
+        components
+        |> Map.keys()
+        |> Enum.sort()
+
+      UnknownMarkupError.exception(tag: name, known: known)
     end
 
     defp source_text(msgid) when is_binary(msgid) do

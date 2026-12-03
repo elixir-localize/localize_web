@@ -117,7 +117,7 @@ defmodule Localize.HTML.Subdivision do
 
   ### Examples
 
-      iex> {name, code} = Localize.HTML.Subdivision.subdivision_options(territory: :US) |> hd()
+      iex> [{name, code} | _rest] = Localize.HTML.Subdivision.subdivision_options(territory: :US)
       iex> {name, code}
       {"Alabama", "al"}
 
@@ -218,7 +218,11 @@ defmodule Localize.HTML.Subdivision do
   # carries its territory as a prefix, so stripping it is safe; the check is
   # kept so a future data shape cannot silently truncate a code.
   defp strip_territory(full_code, territory) do
-    prefix = territory |> to_string() |> String.downcase()
+    prefix =
+      territory
+      |> to_string()
+      |> String.downcase()
+
     text = to_string(full_code)
 
     case String.split_at(text, String.length(prefix)) do

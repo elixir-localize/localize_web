@@ -66,11 +66,13 @@ defmodule Localize.HTML.Document do
 
     A locale that is not valid is logged and the element is rendered without them, so a page still renders.
 
-    ### Attributes
+    ### Arguments
 
-    * `:locale` is the page's locale. The default is `Localize.get_locale/0`.
+    * `assigns` is the component's assigns, the attributes listed under Attributes.
 
-    * Any other attribute, such as `class`, is rendered on the element.
+    ### Returns
+
+    * The rendered `<html>` element.
 
     ### Examples
 
@@ -79,9 +81,13 @@ defmodule Localize.HTML.Document do
         </Localize.HTML.Document.html>
 
     """
-    attr(:locale, :any, default: nil, doc: "The page's locale; the current locale by default.")
-    attr(:rest, :global)
-    slot(:inner_block, required: true)
+    attr(:locale, :any,
+      default: nil,
+      doc: "The page's locale. When it is `nil`, the locale is `Localize.get_locale/0`."
+    )
+
+    attr(:rest, :global, doc: "Any other attribute, such as `class`, is rendered on the element.")
+    slot(:inner_block, required: true, doc: "The content of the `<html>` element.")
 
     @spec html(map()) :: Phoenix.LiveView.Rendered.t()
     def html(assigns) do
@@ -97,16 +103,23 @@ defmodule Localize.HTML.Document do
 
     Its id names the locale, so a live navigation to a page in another locale replaces the element and the attributes are set again. A locale that is not valid is logged and nothing is rendered.
 
-    ### Attributes
+    ### Arguments
 
-    * `:locale` is the page's locale. The default is `Localize.get_locale/0`.
+    * `assigns` is the component's assigns, the attributes listed under Attributes.
+
+    ### Returns
+
+    * The rendered hidden element, or nothing when the locale is not valid.
 
     ### Examples
 
         <Localize.HTML.Document.live_locale locale={@locale} />
 
     """
-    attr(:locale, :any, default: nil, doc: "The page's locale; the current locale by default.")
+    attr(:locale, :any,
+      default: nil,
+      doc: "The page's locale. When it is `nil`, the locale is `Localize.get_locale/0`."
+    )
 
     @spec live_locale(map()) :: Phoenix.LiveView.Rendered.t()
     def live_locale(assigns) do

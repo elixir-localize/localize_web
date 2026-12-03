@@ -78,7 +78,12 @@ defmodule Localize.HTML.LanguageSwitcher do
   def links(urls, options) when is_map(urls) and is_list(options) do
     with {:ok, current} <- current_locale(options),
          {:ok, tagged} <- entries(urls) do
-      {:ok, tagged |> mark_current(current) |> Options.collate(& &1.name, current)}
+      collated =
+        tagged
+        |> mark_current(current)
+        |> Options.collate(& &1.name, current)
+
+      {:ok, collated}
     end
   end
 
@@ -231,17 +236,13 @@ defmodule Localize.HTML.LanguageSwitcher do
 
     Each link carries `hreflang`, `lang` and `dir`, and the current language's carries `aria-current="page"`. Entries that are not valid are logged and nothing is rendered, so a page still renders.
 
-    ### Attributes
+    ### Arguments
 
-    * `:urls` is the page's URL in each of its languages, a map or a list as `links/2` takes it. A list keeps its order. Required.
+    * `assigns` is the component's assigns, the attributes listed under Attributes.
 
-    * `:current` is the locale the page is in. The default is `Localize.get_locale/0`.
+    ### Returns
 
-    * `:navigate` is `true` to link with `navigate`, a live navigation within one live session, and `false` (the default) to link with `href`.
-
-    * `:label` is the `aria-label` of the `<nav>`, in the page's language, such as `"Language"`. The default is none.
-
-    * Any other attribute, such as `class`, is rendered on the `<nav>`.
+    * The rendered `<nav>`, or nothing when an entry is not valid.
 
     ### Examples
 
@@ -254,13 +255,28 @@ defmodule Localize.HTML.LanguageSwitcher do
     """
     attr(:urls, :any,
       required: true,
-      doc: "The page's URL in each language, as a map or a list that `links/2` takes."
+      doc:
+        "The page's URL in each of its languages, a map or a list as `links/2` takes it. A list keeps its order."
     )
 
-    attr(:current, :any, default: nil, doc: "The page's locale; the current locale by default.")
-    attr(:navigate, :boolean, default: false, doc: "Link with `navigate` rather than `href`.")
-    attr(:label, :string, default: nil, doc: "The `aria-label` of the `<nav>`.")
-    attr(:rest, :global)
+    attr(:current, :any,
+      default: nil,
+      doc: "The locale the page is in. When it is `nil`, the locale is `Localize.get_locale/0`."
+    )
+
+    attr(:navigate, :boolean,
+      default: false,
+      doc:
+        "`true` to link with `navigate`, a live navigation within one live session, and `false` to link with `href`."
+    )
+
+    attr(:label, :string,
+      default: nil,
+      doc:
+        "The `aria-label` of the `<nav>`, in the page's language, such as `\"Language\"`. When it is `nil`, the `<nav>` has none."
+    )
+
+    attr(:rest, :global, doc: "Any other attribute, such as `class`, is rendered on the `<nav>`.")
 
     @spec language_switcher(map()) :: Phoenix.LiveView.Rendered.t()
     def language_switcher(assigns) do

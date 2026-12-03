@@ -85,11 +85,12 @@ defmodule Localize.HTML.HreflangTest do
       # falls back from.
       positions =
         for locale <- ~w(de en x-default) do
-          {locale, :binary.match(html, ~s|hreflang="#{locale}"|) |> elem(0)}
+          {position, _length} = :binary.match(html, ~s|hreflang="#{locale}"|)
+          {locale, position}
         end
 
       assert positions == Enum.sort_by(positions, &elem(&1, 1))
-      assert List.last(positions) |> elem(0) == "x-default"
+      assert {"x-default", _position} = List.last(positions)
     end
 
     test "its url is still required to be absolute" do

@@ -313,9 +313,12 @@ defmodule Localize.AcceptLanguage do
   defp parse_tag(segment) do
     [tag | parameters] = String.split(segment, ";")
 
-    case Enum.find(parameters, &weight?/1) do
-      nil -> {1.0, tag}
-      weight -> weighted(tag, weight)
+    weight = Enum.find(parameters, &weight?/1)
+
+    if is_nil(weight) do
+      {1.0, tag}
+    else
+      weighted(tag, weight)
     end
   end
 

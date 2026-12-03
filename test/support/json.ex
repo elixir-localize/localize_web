@@ -8,7 +8,9 @@ defmodule MyApp.JSON do
   # both are mapped explicitly.
 
   def encode!(term) do
-    term |> encode_to_iodata!() |> IO.iodata_to_binary()
+    term
+    |> encode_to_iodata!()
+    |> IO.iodata_to_binary()
   end
 
   def encode_to_iodata!(term) do

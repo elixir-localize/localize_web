@@ -15,7 +15,7 @@ defmodule Localize.Plug.PutLocaleTest do
       options = PutLocale.init([])
       assert options[:from] == [:route, :path, :query, :session, :accept_language]
       assert options[:param] == "locale"
-      assert options[:gettext] == []
+      assert [] = options[:gettext]
       # Default is deferred to request time to avoid loading CLDR data
       # at compile time. The sentinel is resolved in call/2.
       assert options[:default] == :__localize_default__
@@ -82,7 +82,7 @@ defmodule Localize.Plug.PutLocaleTest do
 
     test "accepts :default as :none" do
       options = PutLocale.init(default: :none)
-      assert options[:default] == nil
+      assert is_nil(options[:default])
     end
 
     test "accepts :default as a locale string" do
@@ -113,7 +113,7 @@ defmodule Localize.Plug.PutLocaleTest do
 
     test "defaults gettext to empty list" do
       options = PutLocale.init([])
-      assert options[:gettext] == []
+      assert [] = options[:gettext]
     end
   end
 
@@ -436,23 +436,32 @@ defmodule Localize.Plug.PutLocaleTest do
     end
 
     test "fr from accept-language sets Vary: accept-language" do
-      conn = conn(:get, "/") |> put_req_header("accept-language", "fr")
+      conn =
+        :get
+        |> conn("/")
+        |> put_req_header("accept-language", "fr")
+
       assert vary_after(conn, [:query, :accept_language]) == ["accept-language"]
     end
 
     test "de from the query after an empty cookie sets Vary: cookie only" do
-      conn = conn(:get, "/?locale=de") |> fetch_cookies()
+      conn = fetch_cookies(conn(:get, "/?locale=de"))
       assert vary_after(conn, [:cookie, :query, :accept_language]) == ["cookie"]
     end
 
     test "the default after an empty cookie and !!! accept-language sets both" do
-      conn = conn(:get, "/") |> fetch_cookies() |> put_req_header("accept-language", "!!!")
+      conn =
+        :get
+        |> conn("/")
+        |> fetch_cookies()
+        |> put_req_header("accept-language", "!!!")
+
       assert vary_after(conn, [:cookie, :accept_language]) == ["cookie, accept-language"]
     end
 
     test "de from the query sets no Vary" do
-      conn = conn(:get, "/?locale=de") |> put_req_header("accept-language", "fr")
-      assert vary_after(conn, [:query, :accept_language]) == []
+      conn = put_req_header(conn(:get, "/?locale=de"), "accept-language", "fr")
+      assert [] = vary_after(conn, [:query, :accept_language])
     end
 
     test "session and cookie sources name cookie once" do
@@ -503,19 +512,33 @@ defmodule Localize.Plug.PutLocaleTest do
     end
 
     test "vary: true is the default" do
-      conn = conn(:get, "/") |> fetch_cookies() |> put_req_header("accept-language", "fr")
+      conn =
+        :get
+        |> conn("/")
+        |> fetch_cookies()
+        |> put_req_header("accept-language", "fr")
+
       options = PutLocale.init(from: [:cookie, :accept_language], vary: true)
 
-      assert conn |> PutLocale.call(options) |> get_resp_header("vary") ==
-               vary_after(conn, [:cookie, :accept_language])
+      vary =
+        conn
+        |> PutLocale.call(options)
+        |> get_resp_header("vary")
+
+      assert vary == vary_after(conn, [:cookie, :accept_language])
     end
 
     test "vary: false adds no Vary and still sets the locale" do
-      conn = conn(:get, "/") |> fetch_cookies() |> put_req_header("accept-language", "fr")
+      conn =
+        :get
+        |> conn("/")
+        |> fetch_cookies()
+        |> put_req_header("accept-language", "fr")
+
       options = PutLocale.init(from: [:cookie, :accept_language], vary: false)
       conn = PutLocale.call(conn, options)
 
-      assert get_resp_header(conn, "vary") == []
+      assert [] = get_resp_header(conn, "vary")
       assert conn.private[:localize_locale].matched_locale_id == :fr
     end
 
@@ -527,7 +550,12 @@ defmodule Localize.Plug.PutLocaleTest do
 
       options = PutLocale.init(from: [:accept_language], vary: false)
 
-      assert conn |> PutLocale.call(options) |> get_resp_header("vary") == ["x-locale"]
+      vary =
+        conn
+        |> PutLocale.call(options)
+        |> get_resp_header("vary")
+
+      assert vary == ["x-locale"]
     end
   end
 
@@ -758,11 +786,11 @@ defmodule Localize.Plug.PutLocaleTest do
     end
 
     test "returns nil for generic TLD" do
-      assert PutLocale.locale_from_host("example.com") == nil
+      assert is_nil(PutLocale.locale_from_host("example.com"))
     end
 
     test "returns nil for nil host" do
-      assert PutLocale.locale_from_host(nil) == nil
+      assert is_nil(PutLocale.locale_from_host(nil))
     end
 
     test "returns nil for generic top-level domains of any length" do
@@ -771,7 +799,7 @@ defmodule Localize.Plug.PutLocaleTest do
       # for Comoros and validates as a territory.
       for host <- ~w(example.com example.org example.net example.app
                      example.cloud example.museum example.travel) do
-        assert PutLocale.locale_from_host(host) == nil, "#{host} resolved"
+        assert is_nil(PutLocale.locale_from_host(host)), "#{host} resolved"
       end
     end
 
@@ -781,7 +809,7 @@ defmodule Localize.Plug.PutLocaleTest do
       for host <- ~w(acme.co acme.io acme.ai acme.me acme.tv acme.ly
                      acme.gg acme.sh acme.cc acme.fm acme.ws acme.to
                      acme.nu acme.st) do
-        assert PutLocale.locale_from_host(host) == nil, "#{host} resolved"
+        assert is_nil(PutLocale.locale_from_host(host)), "#{host} resolved"
       end
     end
 
@@ -808,7 +836,7 @@ defmodule Localize.Plug.PutLocaleTest do
 
     test "ignores non-ASCII and malformed labels rather than guessing" do
       for host <- ["example.\u0440\u0444", "example.", "example", "a.b.c.d"] do
-        assert PutLocale.locale_from_host(host) == nil, "#{host} resolved"
+        assert is_nil(PutLocale.locale_from_host(host)), "#{host} resolved"
       end
     end
   end
@@ -829,7 +857,7 @@ defmodule Localize.Plug.PutLocaleTest do
 
     test "returns nil when no locale has been set" do
       test_conn = conn(:get, "/")
-      assert PutLocale.get_locale(test_conn) == nil
+      assert is_nil(PutLocale.get_locale(test_conn))
     end
   end
 
@@ -893,13 +921,13 @@ defmodule Localize.Plug.PutLocaleTest do
         |> conn("/")
         |> PutLocale.call(PutLocale.init(from: [:query], default: :none))
 
-      assert PutLocale.get_locale(conn) == nil
-      assert PutLocale.get_locale_source(conn) == nil
+      assert is_nil(PutLocale.get_locale(conn))
+      assert is_nil(PutLocale.get_locale_source(conn))
     end
 
     test "is nil for a conn the plug has not seen, and for anything that is not a conn" do
       for value <- [conn(:get, "/"), nil, %{}, "conn", :conn] do
-        assert PutLocale.get_locale_source(value) == nil
+        assert is_nil(PutLocale.get_locale_source(value))
       end
     end
   end
@@ -974,8 +1002,8 @@ defmodule Localize.Plug.PutLocaleTest do
       conn =
         PutLocale.call(conn(:get, "/?locale=tlh"), PutLocale.init(from: [:query], default: :none))
 
-      assert PutLocale.get_locale(conn) == nil
-      assert PutLocale.get_locale_source(conn) == nil
+      assert is_nil(PutLocale.get_locale(conn))
+      assert is_nil(PutLocale.get_locale_source(conn))
     end
 
     test "keeps the root locale when it is what was asked for" do
@@ -1023,7 +1051,7 @@ defmodule Localize.Plug.PutLocaleTest do
         |> Localize.Plug.PutSession.call(Localize.Plug.PutSession.init(from: [:query]))
 
       assert PutLocale.get_locale(conn).matched_locale_id == :fr
-      assert get_session(conn, "localize_locale") == nil
+      assert is_nil(get_session(conn, "localize_locale"))
       refute Localize.Plug.PutSession.stored?(conn)
     end
 
@@ -1297,7 +1325,7 @@ defmodule Localize.Plug.PutLocaleTest do
     test "adds no vary header, as the address names the language" do
       conn = prefixed("/fr/about", from: [:path_prefix])
 
-      assert get_resp_header(conn, "vary") == []
+      assert [] = get_resp_header(conn, "vary")
     end
 
     test "is a source Localize.Plug.PutSession may store" do
@@ -1314,7 +1342,7 @@ defmodule Localize.Plug.PutLocaleTest do
     end
 
     test "is not set by default" do
-      assert content_language("/?locale=fr", from: [:query]) == []
+      assert [] = content_language("/?locale=fr", from: [:query])
     end
 
     test "names the canonical tag of the locale the plug set" do
@@ -1340,7 +1368,7 @@ defmodule Localize.Plug.PutLocaleTest do
     end
 
     test "is not set when no locale is set" do
-      assert content_language("/", from: [:query], default: :none, content_language: true) == []
+      assert [] = content_language("/", from: [:query], default: :none, content_language: true)
     end
 
     test "init/1 refuses a value that is not a boolean" do

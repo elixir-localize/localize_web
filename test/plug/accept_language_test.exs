@@ -63,7 +63,7 @@ defmodule Localize.Plug.AcceptLanguageTest do
         |> conn("/")
         |> AcceptLanguage.call(options)
 
-      assert conn.private[:localize_locale] == nil
+      assert is_nil(conn.private[:localize_locale])
     end
 
     @tag :capture_log
@@ -76,7 +76,7 @@ defmodule Localize.Plug.AcceptLanguageTest do
         |> put_req_header("accept-language", "!!!")
         |> AcceptLanguage.call(options)
 
-      assert conn.private[:localize_locale] == nil
+      assert is_nil(conn.private[:localize_locale])
     end
 
     # `capture_log/1` gathers what every process logs while it runs, and this
@@ -151,7 +151,7 @@ defmodule Localize.Plug.AcceptLanguageTest do
         |> conn("/")
         |> AcceptLanguage.call(options)
 
-      assert AcceptLanguage.get_locale(conn) == nil
+      assert is_nil(AcceptLanguage.get_locale(conn))
     end
   end
 
@@ -219,13 +219,13 @@ defmodule Localize.Plug.AcceptLanguageTest do
 
     @tag :capture_log
     test "sets no locale when no tag matches the list" do
-      assert matched(conn(:get, "/"), "de", supported: ["en", "fr"]) == nil
+      assert is_nil(matched(conn(:get, "/"), "de", supported: ["en", "fr"]))
     end
 
     test "sets no locale, and logs, when the function returns something other than a list" do
       log =
         ExUnit.CaptureLog.capture_log(fn ->
-          assert matched(conn(:get, "/"), "en", supported: {__MODULE__, :not_a_list}) == nil
+          assert is_nil(matched(conn(:get, "/"), "en", supported: {__MODULE__, :not_a_list}))
         end)
 
       assert log =~ "for the :supported option"

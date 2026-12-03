@@ -81,7 +81,7 @@ defmodule LocalizedRoutesModuleTest do
           end
         end|)
 
-      assert warnings == []
+      assert [] = warnings
     end
 
     test "without :statics the asset paths warn, confirming the option is what matters" do

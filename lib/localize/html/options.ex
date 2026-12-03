@@ -132,14 +132,14 @@ defmodule Localize.HTML.Options do
   @doc false
   # Validates an optional value with `validator`; `nil` is kept.
   def optional(options, key, validator) do
-    case Map.fetch!(options, key) do
-      nil ->
-        {:ok, options}
+    value = Map.fetch!(options, key)
 
-      value ->
-        with {:ok, value} <- validator.(value) do
-          {:ok, Map.put(options, key, value)}
-        end
+    if is_nil(value) do
+      {:ok, options}
+    else
+      with {:ok, value} <- validator.(value) do
+        {:ok, Map.put(options, key, value)}
+      end
     end
   end
 

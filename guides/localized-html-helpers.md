@@ -22,6 +22,9 @@ Displays territories with their Unicode flag emoji and localized name:
 
 ```elixir
 iex> Localize.HTML.Territory.select(:my_form, :territory, selected: :AU)
+...> |> Phoenix.HTML.safe_to_string()
+...> |> String.contains?(~s(<option selected value="AU">🇦🇺 Australia</option>))
+true
 ```
 
 ### Options
@@ -47,20 +50,27 @@ iex> Localize.HTML.Territory.select(:my_form, :territory,
 ...>   territories: [:US, :GB, :AU, :CA, :NZ],
 ...>   selected: :AU
 ...> )
+...> |> Phoenix.HTML.safe_to_string()
+~s(<select id="my_form_territory" name="my_form[territory]"><option selected value="AU">🇦🇺 Australia</option><option value="CA">🇨🇦 Canada</option><option value="NZ">🇳🇿 New Zealand</option><option value="GB">🇬🇧 United Kingdom</option><option value="US">🇺🇸 United States</option></select>)
 ```
 
 ### Changing the display style
 
+Short names, such as "US" instead of "United States":
+
 ```elixir
-# Short names (e.g., "US" instead of "United States")
-iex> Localize.HTML.Territory.select(:my_form, :territory, style: :short)
+iex> Localize.HTML.Territory.territory_options(territories: [:US, :GB, :HK], style: :short)
+[{"🇭🇰 Hong Kong", :HK}, {"🇬🇧 UK", :GB}, {"🇺🇸 US", :US}]
 ```
 
 ### Displaying in a different locale
 
+Territory names in French, sorted in French collation:
+
 ```elixir
-# Territory names in French
-iex> Localize.HTML.Territory.select(:my_form, :territory, locale: "fr")
+iex> Localize.HTML.Territory.select(:my_form, :territory, territories: [:DE, :ES, :EG], locale: "fr")
+...> |> Phoenix.HTML.safe_to_string()
+~s(<select id="my_form_territory" name="my_form[territory]"><option value="DE">🇩🇪 Allemagne</option><option value="EG">🇪🇬 Égypte</option><option value="ES">🇪🇸 Espagne</option></select>)
 ```
 
 ### Getting options without the select tag
@@ -79,6 +89,9 @@ Displays the subdivisions of a territory — US states, Canadian provinces, Fren
 
 ```elixir
 iex> Localize.HTML.Subdivision.select(:address, :state, territory: :US, selected: "ny")
+...> |> Phoenix.HTML.safe_to_string()
+...> |> String.contains?(~s(<option selected value="ny">New York</option>))
+true
 ```
 
 CLDR writes a subdivision code as its territory followed by the ISO 3166-2 code, so California is `:usca`. The territory is stripped from the option value, giving `"ca"` — the form receives the subdivision as it is written in an address.
@@ -101,9 +114,12 @@ CLDR writes a subdivision code as its territory followed by the ISO 3166-2 code,
 
 ### Displaying in a different locale
 
+French regions in French, the first three:
+
 ```elixir
-# US states in Spanish
-iex> Localize.HTML.Subdivision.subdivision_options(territory: :US, locale: :es)
+iex> Localize.HTML.Subdivision.subdivision_options(territory: :FR, locale: :fr)
+...> |> Enum.take(3)
+[{"Auvergne-Rhône-Alpes", "ara"}, {"Bourgogne-Franche-Comté", "bfc"}, {"Bretagne", "bre"}]
 ```
 
 Names are sorted for the requested locale rather than by ASCII order, so accented names appear where a reader of that language expects them.
@@ -127,6 +143,8 @@ CLDR lists 57 US subdivisions — the 50 states plus DC, Puerto Rico, Guam and t
 
 ```elixir
 iex> Localize.HTML.Subdivision.subdivision_options(territory: :CA)
+...> |> Enum.take(3)
+[{"Alberta", "ab"}, {"British Columbia", "bc"}, {"Manitoba", "mb"}]
 ```
 
 ## Currency select
@@ -135,6 +153,9 @@ Displays currencies with their code and localized name:
 
 ```elixir
 iex> Localize.HTML.Currency.select(:my_form, :currency, selected: :USD)
+...> |> Phoenix.HTML.safe_to_string()
+...> |> String.contains?(~s(<option selected value="USD">USD - US Dollar</option>))
+true
 ```
 
 ### Options
@@ -158,6 +179,8 @@ iex> Localize.HTML.Currency.select(:my_form, :currency,
 ...>   currencies: [:USD, :EUR, :GBP, :JPY],
 ...>   selected: :USD
 ...> )
+...> |> Phoenix.HTML.safe_to_string()
+~s(<select id="my_form_currency" name="my_form[currency]"><option value="GBP">GBP - British Pound</option><option value="EUR">EUR - Euro</option><option value="JPY">JPY - Japanese Yen</option><option selected value="USD">USD - US Dollar</option></select>)
 ```
 
 ### Getting options without the select tag
@@ -167,6 +190,7 @@ iex> Localize.HTML.Currency.currency_options(
 ...>   currencies: [:USD, :EUR, :GBP],
 ...>   locale: "de"
 ...> )
+[{"GBP - Britisches Pfund", "GBP"}, {"EUR - Euro", "EUR"}, {"USD - US-Dollar", "USD"}]
 ```
 
 ## Locale select
@@ -175,6 +199,9 @@ Displays locales with their localized display name:
 
 ```elixir
 iex> Localize.HTML.Locale.select(:my_form, :locale, selected: "en")
+...> |> Phoenix.HTML.safe_to_string()
+...> |> String.contains?(~s(<option selected value="en">English</option>))
+true
 ```
 
 ### Options
@@ -201,6 +228,8 @@ iex> Localize.HTML.Locale.select(:my_form, :locale,
 ...>   locales: [:en, :fr, :de, :ja],
 ...>   selected: "en"
 ...> )
+...> |> Phoenix.HTML.safe_to_string()
+~s(<select id="my_form_locale" name="my_form[locale]"><option lang="de" value="de">Deutsch</option><option lang="en" selected value="en">English</option><option lang="fr" value="fr">français</option><option lang="ja" value="ja">日本語</option></select>)
 ```
 
 This renders "Deutsch", "English", "français" and "日本語", each in its own language and as that language writes its own name. Each `<option>` also receives a `lang` attribute set to its locale for proper browser rendering of non-Latin scripts.
@@ -212,6 +241,8 @@ iex> Localize.HTML.Locale.select(:my_form, :locale,
 ...>   locales: [:en, :fr, :de, :es, :pt],
 ...>   selected: "en"
 ...> )
+...> |> Phoenix.HTML.safe_to_string()
+~s(<select id="my_form_locale" lang="en" name="my_form[locale]"><option selected value="en">English</option><option value="fr">French</option><option value="de">German</option><option value="pt">Portuguese</option><option value="es">Spanish</option></select>)
 ```
 
 ### Getting options without the select tag
@@ -221,6 +252,7 @@ iex> Localize.HTML.Locale.locale_options(
 ...>   locales: [:en, :fr, :de],
 ...>   locale: :identity
 ...> )
+[{"Deutsch", "de"}, {"English", "en"}, {"français", "fr"}]
 ```
 
 ## Unit select
@@ -229,6 +261,9 @@ Displays units of measure with their localized name:
 
 ```elixir
 iex> Localize.HTML.Unit.select(:my_form, :unit, selected: :kilogram)
+...> |> Phoenix.HTML.safe_to_string()
+...> |> String.contains?(~s(<option selected value="kilogram">kilograms</option>))
+true
 ```
 
 ### Options
@@ -250,20 +285,21 @@ iex> Localize.HTML.Unit.select(:my_form, :unit, selected: :kilogram)
 ### Different display styles
 
 ```elixir
-# Long: "kilograms"
-iex> Localize.HTML.Unit.select(:my_form, :unit, style: :long, selected: :kilogram)
+iex> Localize.HTML.Unit.unit_options(units: [:kilogram, :meter], style: :long)
+[{"kilograms", "kilogram"}, {"meters", "meter"}]
 
-# Short: "kg"
-iex> Localize.HTML.Unit.select(:my_form, :unit, style: :short, selected: :kilogram)
+iex> Localize.HTML.Unit.unit_options(units: [:kilogram, :meter], style: :short)
+[{"kg", "kilogram"}, {"m", "meter"}]
 
-# Narrow: "kg"
-iex> Localize.HTML.Unit.select(:my_form, :unit, style: :narrow, selected: :kilogram)
+iex> Localize.HTML.Unit.unit_options(units: [:kilogram, :meter], style: :narrow)
+[{"kg", "kilogram"}, {"m", "meter"}]
 ```
 
 ### Getting options without the select tag
 
 ```elixir
-iex> Localize.HTML.Unit.unit_options(style: :short, locale: "fr")
+iex> Localize.HTML.Unit.unit_options(units: [:kilogram, :meter, :liter], style: :short, locale: "fr")
+[{"kg", "kilogram"}, {"l", "liter"}, {"m", "meter"}]
 ```
 
 ## Month select
@@ -271,18 +307,20 @@ iex> Localize.HTML.Unit.unit_options(style: :short, locale: "fr")
 Displays month names from CLDR calendar data:
 
 ```elixir
-iex> Localize.HTML.Month.select(:my_form, :month, selected: 1)
+iex> Localize.HTML.Month.select(:my_form, :month, months: [1, 2], selected: 1)
+...> |> Phoenix.HTML.safe_to_string()
+~s(<select id="my_form_month" name="my_form[month]"><option selected value="1">January</option><option value="2">February</option></select>)
 ```
 
 ### Options
 
-* `:months` — a list of month numbers to include. The default is `1..12`.
+* `:months` — a list of month numbers to include. The default is every month of `:year` in `:calendar`, as the calendar's `months_in_year/1` counts them: twelve in `Calendar.ISO`, thirteen in a Hebrew leap year.
 
 * `:style` — the format of the month name. Options are `:wide` (default), `:abbreviated`, and `:narrow`.
 
 * `:calendar` — the calendar module from which month names are derived, such as `Calendrical.Hebrew`. The default is `Calendar.ISO`. A CLDR calendar type such as `:hebrew` is not a calendar module and returns an error.
 
-* `:year` — the year from which the number of months is derived. The default is the current year.
+* `:year` — the year, in `:calendar`, whose months are listed when `:months` is not given. The default is the current year in that calendar.
 
 * `:locale` — the locale used to localize month names. The default is `Localize.get_locale/0`.
 
@@ -297,20 +335,24 @@ iex> Localize.HTML.Month.select(:my_form, :month, selected: 1)
 ### Different display styles
 
 ```elixir
-# Wide: "January", "February", ...
-iex> Localize.HTML.Month.select(:my_form, :month, style: :wide)
+iex> Localize.HTML.Month.month_options(months: [1, 2], style: :wide)
+[{"January", 1}, {"February", 2}]
 
-# Abbreviated: "Jan", "Feb", ...
-iex> Localize.HTML.Month.select(:my_form, :month, style: :abbreviated)
+iex> Localize.HTML.Month.month_options(months: [1, 2], style: :abbreviated)
+[{"Jan", 1}, {"Feb", 2}]
 
-# Narrow: "J", "F", ...
-iex> Localize.HTML.Month.select(:my_form, :month, style: :narrow)
+iex> Localize.HTML.Month.month_options(months: [1, 2], style: :narrow)
+[{"J", 1}, {"F", 2}]
 ```
 
 ### Getting options without the select tag
 
 ```elixir
-iex> Localize.HTML.Month.month_options(style: :abbreviated, locale: "de")
+iex> Localize.HTML.Month.month_options(months: [1, 2, 3], style: :abbreviated, locale: "de")
+[{"Jan.", 1}, {"Feb.", 2}, {"März", 3}]
+
+iex> length(Localize.HTML.Month.month_options())
+12
 ```
 
 ## Language switcher
@@ -355,32 +397,41 @@ All select helpers accept `:mapper` and `:collator` options for full control ove
 
 The mapper function transforms each item into a `{display_text, value}` tuple for the select options:
 
+Territory names without the flag:
+
 ```elixir
-# Territory: show only the name without the flag
 iex> Localize.HTML.Territory.select(:my_form, :territory,
+...>   territories: [:AU, :NZ],
 ...>   mapper: fn territory ->
 ...>     {territory.name, territory.territory_code}
 ...>   end
 ...> )
+...> |> Phoenix.HTML.safe_to_string()
+~s(<select id="my_form_territory" name="my_form[territory]"><option value="AU">Australia</option><option value="NZ">New Zealand</option></select>)
 ```
 
 ### Custom collator
 
 The collator function receives the full list of items and returns them in the desired order:
 
+Territories sorted by code instead of name:
+
 ```elixir
-# Territory: sort by territory code instead of name
 iex> Localize.HTML.Territory.select(:my_form, :territory,
+...>   territories: [:NZ, :AU, :FR],
 ...>   collator: fn territories ->
 ...>     Enum.sort_by(territories, & &1.territory_code)
 ...>   end
 ...> )
+...> |> Phoenix.HTML.safe_to_string()
+~s(<select id="my_form_territory" name="my_form[territory]"><option value="AU">🇦🇺 Australia</option><option value="FR">🇫🇷 France</option><option value="NZ">🇳🇿 New Zealand</option></select>)
 ```
 
 ### Combining mapper and collator
 
+Currencies shown by code and name, sorted by code:
+
 ```elixir
-# Currency: show code and name, sorted by code
 iex> Localize.HTML.Currency.select(:my_form, :currency,
 ...>   currencies: [:USD, :EUR, :GBP],
 ...>   mapper: fn currency ->
@@ -390,6 +441,8 @@ iex> Localize.HTML.Currency.select(:my_form, :currency,
 ...>     Enum.sort_by(currencies, & &1.code)
 ...>   end
 ...> )
+...> |> Phoenix.HTML.safe_to_string()
+~s(<select id="my_form_currency" name="my_form[currency]"><option value="EUR">EUR - Euro</option><option value="GBP">GBP - British Pound</option><option value="USD">USD - US Dollar</option></select>)
 ```
 
 ## Using with Phoenix forms
@@ -397,8 +450,9 @@ iex> Localize.HTML.Currency.select(:my_form, :currency,
 The select helpers work with both Phoenix form structs and atom-based form names:
 
 ```elixir
-# With an atom form name
-Localize.HTML.Territory.select(:my_form, :territory, selected: :AU)
+iex> Localize.HTML.Territory.select(:my_form, :territory, territories: [:AU], selected: :AU)
+...> |> Phoenix.HTML.safe_to_string()
+~s(<select id="my_form_territory" name="my_form[territory]"><option selected value="AU">🇦🇺 Australia</option></select>)
 ```
 
 ```heex

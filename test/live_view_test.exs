@@ -197,7 +197,7 @@ defmodule Localize.LiveViewTest do
 
       assert text(html_response(conn, 200), "locale") == "de"
       assert Plug.Conn.get_session(conn, "admin_locale") == "de"
-      assert Plug.Conn.get_session(conn, "localize_locale") == nil
+      assert is_nil(Plug.Conn.get_session(conn, "localize_locale"))
 
       {:ok, _view, html} = live(conn)
       assert text(html, "locale") == "de"
@@ -247,7 +247,7 @@ defmodule Localize.LiveViewTest do
 
       assert text(html_response(conn, 200), "locale") == "fr"
       assert Localize.Plug.PutLocale.get_locale_source(conn) == :accept_language
-      assert Plug.Conn.get_session(conn, "localize_locale") == nil
+      assert is_nil(Plug.Conn.get_session(conn, "localize_locale"))
       refute Map.has_key?(conn.resp_cookies, "_live")
 
       {:ok, _view, html} = live(conn)
@@ -259,7 +259,7 @@ defmodule Localize.LiveViewTest do
       conn = get(french_browser(), "/chosen/cookie-only")
 
       assert text(html_response(conn, 200), "locale") == "fr"
-      assert Plug.Conn.get_session(conn, "localize_locale") == nil
+      assert is_nil(Plug.Conn.get_session(conn, "localize_locale"))
 
       {:ok, _view, html} = live(conn)
       assert text(html, "locale") == @default_locale

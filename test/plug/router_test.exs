@@ -84,7 +84,7 @@ defmodule Localize.Plug.RouterTest do
       assert locale.matched_locale_id == :de
 
       session_value = get_session(conn, PutLocale.session_key())
-      assert session_value != nil
+      refute is_nil(session_value)
     end
   end
 end

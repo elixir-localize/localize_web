@@ -69,6 +69,10 @@ defmodule Localize.Routes do
     :live
   ]
 
+  # The localizable route macros that take a plug and its options, as
+  # Phoenix's `get/3` does. Phoenix has no `get/2`.
+  @plug_route_verbs [:get, :put, :patch, :post, :delete, :options, :head, :connect]
+
   # The route macros whose path `locale_prefix/2` checks, and those it
   # refuses in its block because declaring them twice is an error or
   # meaningless.
@@ -131,9 +135,14 @@ defmodule Localize.Routes do
   defmacro __before_compile__(env) do
     alias Localize.Routes.LocalizedHelpers
     generate_helpers? = Module.get_attribute(env.module, :_helpers?)
-    routes = env.module |> Module.get_attribute(:phoenix_routes) |> Enum.reverse()
+
+    routes =
+      env.module
+      |> Module.get_attribute(:phoenix_routes)
+      |> Enum.reverse()
+
     localized_routes = Localize.Routes.routes(routes)
-    forwards = env.module |> Module.get_attribute(:phoenix_forwards)
+    forwards = Module.get_attribute(env.module, :phoenix_forwards)
 
     Module.delete_attribute(env.module, :phoenix_routes)
     Module.register_attribute(env.module, :phoenix_routes, [])
@@ -258,7 +267,10 @@ defmodule Localize.Routes do
     gettext_backend = Module.get_attribute(__CALLER__.module, :_gettext_backend)
 
     # `localize/2` takes the locale ids a router names, as it is written.
-    locale_ids = gettext_backend |> locales_from_gettext() |> Enum.map(& &1.matched_locale_id)
+    locale_ids =
+      gettext_backend
+      |> locales_from_gettext()
+      |> Enum.map(& &1.matched_locale_id)
 
     quote location: :keep do
       require unquote(gettext_backend)
@@ -376,6 +388,20 @@ defmodule Localize.Routes do
         end
       end
     end
+  end
+
+  # A route that names a plug and no options, `get "/path", Controller`, is
+  # refused as Phoenix refuses it: without them, the locale's route options
+  # would be taken as the plug's options.
+  defmacro localize({_locale, _gettext_locale}, {verb, meta, [path, plug]})
+           when verb in @plug_route_verbs do
+    raise CompileError,
+      file: __CALLER__.file,
+      line: Keyword.get(meta, :line, __CALLER__.line),
+      description:
+        "#{verb} #{Macro.to_string(path)}, #{Macro.to_string(plug)} has no plug options. " <>
+          "A route in localize/1 takes them as Phoenix's #{verb}/3 does, " <>
+          "such as #{verb} #{Macro.to_string(path)}, #{Macro.to_string(plug)}, :index"
   end
 
   # Do the actual translations - locale is {%LanguageTag{}, gettext_locale_string}
@@ -612,7 +638,8 @@ defmodule Localize.Routes do
     |> Enum.reverse()
     |> shadowed_routes(copies)
     |> Enum.each(fn {route, copy} ->
-      IO.warn(shadowing_warning(route, copy), %{env | line: route.line})
+      location = Keyword.put(Macro.Env.location(env), :line, route.line)
+      IO.warn(shadowing_warning(route, copy), location)
     end)
 
     nil
@@ -639,9 +666,12 @@ defmodule Localize.Routes do
   end
 
   defp shadow_step(route, false = _copy?, seen, shadowed) do
-    case Enum.find(Enum.reverse(seen), &shadows?(&1, route)) do
-      nil -> {seen, shadowed}
-      copy -> {seen, [{route, copy} | shadowed]}
+    copy = Enum.find(Enum.reverse(seen), &shadows?(&1, route))
+
+    if is_nil(copy) do
+      {seen, shadowed}
+    else
+      {seen, [{route, copy} | shadowed]}
     end
   end
 
@@ -954,7 +984,10 @@ defmodule Localize.Routes do
   defp do_localize(field, {locale, gettext_locale}, gettext_backend, {verb, meta, [path | args]}) do
     locale = eval_locale(locale)
 
-    {original_path, _} = escape_interpolation(path) |> Code.eval_quoted()
+    {original_path, _} =
+      path
+      |> escape_interpolation()
+      |> Code.eval_quoted()
 
     translated_path =
       path
@@ -1067,7 +1100,7 @@ defmodule Localize.Routes do
 
     cond do
       routed?(default.matched_locale_id, route_locales) -> default
-      route_locales != [] -> hd(route_locales)
+      match?([_ | _], route_locales) -> hd(route_locales)
       true -> default
     end
   end
@@ -1557,7 +1590,9 @@ defmodule Localize.Routes do
 
   @doc false
   def routes(routes) do
+    # Phoenix route structs become plain maps before they are changed.
     routes
+    |> Enum.map(&Map.take(&1, [:private | @route_keys]))
     |> Enum.map(&strip_locale_from_helper/1)
     |> Enum.map(&add_locales_to_metadata/1)
     |> group_locales_by_path_helper_verb()
@@ -1572,7 +1607,11 @@ defmodule Localize.Routes do
          %{path: path, helper: helper, verb: verb} = first,
          %{path: path, helper: helper, verb: verb} = second | rest
        ]) do
-    locales = Enum.uniq([locale_from_args(second) | first.metadata.locales]) |> Enum.sort()
+    locales =
+      [locale_from_args(second) | first.metadata.locales]
+      |> Enum.uniq()
+      |> Enum.sort()
+
     metadata = Map.put(first.metadata, :locales, locales)
     group_locales_by_path_helper_verb([%{first | metadata: metadata} | rest])
   end

@@ -121,7 +121,7 @@ defmodule Localize.HTML.Message.Test do
           {:safe,
            [
              "<span class=\"user-",
-             a |> Map.get("id", "") |> to_string(),
+             to_string(Map.get(a, "id", "")),
              "\">",
              elem(c, 1),
              "</span>"

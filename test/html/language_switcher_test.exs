@@ -46,24 +46,35 @@ defmodule Localize.HTML.LanguageSwitcherTest do
     end
 
     test "leaves out x-default, which names no language" do
-      locales = @urls |> entries(current: :en) |> Enum.map(& &1.locale)
+      locales =
+        @urls
+        |> entries(current: :en)
+        |> Enum.map(& &1.locale)
 
       refute "x-default" in locales
       assert length(locales) == 4
     end
 
     test "sorts by name in the collation of the current locale" do
-      assert @urls |> entries(current: :fr) |> Enum.map(& &1.locale) == ["en", "fr", "ar", "ja"]
+      locales =
+        @urls
+        |> entries(current: :fr)
+        |> Enum.map(& &1.locale)
+
+      assert locales == ["en", "fr", "ar", "ja"]
     end
 
     test "marks the entry the current locale matches, as the plugs match it" do
       current = fn options ->
-        @urls |> entries(options) |> Enum.filter(& &1.current?) |> Enum.map(& &1.locale)
+        @urls
+        |> entries(options)
+        |> Enum.filter(& &1.current?)
+        |> Enum.map(& &1.locale)
       end
 
       assert current.(current: :ar) == ["ar"]
       assert current.(current: "fr-CA") == ["fr"]
-      assert current.(current: :th) == []
+      assert [] = current.(current: :th)
     end
 
     test "takes the current locale by default, and atoms or language tags as keys" do
@@ -78,7 +89,12 @@ defmodule Localize.HTML.LanguageSwitcherTest do
     test "keeps the order of a list" do
       urls = [{"ja", "/ja"}, {"fr", "/fr"}, {"x-default", "/"}, {"ar", "/ar"}, {:en, "/en"}]
 
-      assert urls |> entries(current: :fr) |> Enum.map(& &1.locale) == ["ja", "fr", "ar", "en"]
+      locales =
+        urls
+        |> entries(current: :fr)
+        |> Enum.map(& &1.locale)
+
+      assert locales == ["ja", "fr", "ar", "en"]
     end
 
     test "returns the other keys of a map element in :data" do
@@ -88,13 +104,24 @@ defmodule Localize.HTML.LanguageSwitcherTest do
         %{locale: :fr, url: "/fr/a-propos"}
       ]
 
-      assert urls |> entries(current: :en) |> Enum.map(&{&1.url, &1.data}) == [
+      data =
+        urls
+        |> entries(current: :en)
+        |> Enum.map(&{&1.url, &1.data})
+
+      assert data == [
                {"/fa/about", %{title: "درباره", id: 2}},
                {"/about", %{}},
                {"/fr/a-propos", %{}}
              ]
 
-      assert @urls |> entries(current: :en) |> Enum.map(& &1.data) |> Enum.uniq() == [%{}]
+      data =
+        @urls
+        |> entries(current: :en)
+        |> Enum.map(& &1.data)
+        |> Enum.uniq()
+
+      assert data == [%{}]
     end
 
     test "marks the current entry of a list by validated tag, whatever the spelling" do
@@ -111,7 +138,7 @@ defmodule Localize.HTML.LanguageSwitcherTest do
       assert current.("zh-TW") == ["/tw"]
       assert current.("fr-CA") == ["/fr"]
       assert current.(:zh) == ["/cn"]
-      assert current.(:ja) == []
+      assert [] = current.(:ja)
     end
 
     test "returns an error, never raises, for urls or options it cannot use" do
@@ -149,13 +176,23 @@ defmodule Localize.HTML.LanguageSwitcherTest do
 
       document = LazyHTML.from_fragment(html)
 
-      assert document |> LazyHTML.query("a") |> LazyHTML.attribute("hreflang") == [
+      hreflangs =
+        document
+        |> LazyHTML.query("a")
+        |> LazyHTML.attribute("hreflang")
+
+      assert hreflangs == [
                "ja",
                "fr",
                "en"
              ]
 
-      assert document |> LazyHTML.query("a[aria-current]") |> LazyHTML.attribute("href") == [
+      current_hrefs =
+        document
+        |> LazyHTML.query("a[aria-current]")
+        |> LazyHTML.attribute("href")
+
+      assert current_hrefs == [
                "/fr"
              ]
     end
@@ -171,7 +208,9 @@ defmodule Localize.HTML.LanguageSwitcherTest do
       document = LazyHTML.from_fragment(html)
 
       attribute = fn selector, name ->
-        document |> LazyHTML.query(selector) |> LazyHTML.attribute(name)
+        document
+        |> LazyHTML.query(selector)
+        |> LazyHTML.attribute(name)
       end
 
       assert attribute.("nav", "aria-label") == ["Language"]

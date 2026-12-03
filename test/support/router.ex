@@ -48,7 +48,7 @@ defmodule MyApp.Router do
   end
 
   localize "fr" do
-    get("/columns/:page", PageController)
+    get("/columns/:page", PageController, :index)
   end
 
   localize "fr" do
@@ -81,4 +81,8 @@ defmodule MyApp.Router do
 
   # Unlocalized route with translatable path elements
   get("/not_localized/:page", NotLocalizedController, :show)
+
+  # Unlocalized route that shares the `page` helper and its bindings with
+  # the localized page routes
+  get("/admin/pages/:page", PageController, :edit)
 end

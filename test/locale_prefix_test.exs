@@ -100,9 +100,12 @@ defmodule Localize.LocalePrefixTest do
   end
 
   defp match(router, path) do
-    case Phoenix.Router.route_info(router, "GET", path, "") do
-      :error -> :error
-      info -> {info.route, info.path_params}
+    info = Phoenix.Router.route_info(router, "GET", path, "")
+
+    if info == :error do
+      :error
+    else
+      {info.route, info.path_params}
     end
   end
 
