@@ -182,7 +182,18 @@ defmodule LocalizeWeb.MixProject do
   # developer machines.
   defp aliases do
     [
-      test: ["localize.download_locales", "test"]
+      test: [&download_test_locales/1, "test"]
     ]
+  end
+
+  # The configured `:supported_locales`, and `fa`, which the language
+  # switcher tests name in itself as a language outside them. Localize does
+  # not download a locale at run time by default, so its data must be in
+  # the cache before the suite runs. A task runs once per invocation, so it
+  # is re-enabled for the second download.
+  defp download_test_locales(_arguments) do
+    Mix.Task.run("localize.download_locales")
+    Mix.Task.reenable("localize.download_locales")
+    Mix.Task.run("localize.download_locales", ["fa"])
   end
 end

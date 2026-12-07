@@ -44,7 +44,7 @@ All notable changes to this project will be documented in this file. This projec
 
 * The HTML helpers sort names by a tailoring that reorders accented letters, such as `de-u-co-phonebk` and Swedish, which Localize 1.11 ignored for them.
 
-* `Localize.HTML.LanguageSwitcher` names a language that is not a supported locale in itself once it is loaded with `Localize.Locale.load_and_store/1`: `fa` is "فارسی", not "Persian".
+* `Localize.HTML.LanguageSwitcher` names a language that is not a supported locale in itself once its data is downloaded and loaded with `Localize.Locale.load_and_store/1`: `fa` is "فارسی", not "Persian".
 
 * `Localize.HTML.Hreflang.links/2` returns an error for a value that is not a map, options that are not a keyword list, and a locale or URL that is not a string, where it raised.
 
