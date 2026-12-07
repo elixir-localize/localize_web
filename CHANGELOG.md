@@ -40,6 +40,8 @@ All notable changes to this project will be documented in this file. This projec
 
 ### Fixed
 
+* The package compiles in an application without `phoenix_live_view` or `phoenix`. Since 1.5.0 `Localize.HTML.Document` and `Localize.HTML.LanguageSwitcher` failed to compile there, at a `use Phoenix.Component` in a branch that is not taken.
+
 * The HTML helpers sort names by a tailoring that reorders accented letters, such as `de-u-co-phonebk` and Swedish, which Localize 1.11 ignored for them.
 
 * `Localize.HTML.LanguageSwitcher` names a language that is not a supported locale in itself once it is loaded with `Localize.Locale.load_and_store/1`: `fa` is "فارسی", not "Persian".

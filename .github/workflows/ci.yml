@@ -97,6 +97,17 @@ jobs:
         if: matrix.lint
         run: mix test --cover
 
+      # Phoenix and Phoenix LiveView are optional dependencies, and this
+      # project always has them, so only this step compiles the package as
+      # an application without them does. It runs in `dev` because the
+      # test support files need Phoenix; dialyzer then builds `dev` again
+      # with the optional dependencies.
+      - name: Compile without optional dependencies (warnings as errors)
+        if: matrix.lint
+        env:
+          MIX_ENV: dev
+        run: mix compile --no-optional-deps --warnings-as-errors
+
       - name: Restore PLT cache
         if: matrix.lint
         uses: actions/cache@v6

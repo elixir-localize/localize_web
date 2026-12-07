@@ -728,7 +728,9 @@ defmodule Localize.Plug.PutLocaleTest do
             assert {query, Gettext.get_locale(MyApp.Gettext)} == {query, expected}
           end)
 
-        assert log == ""
+        # Not `log == ""`: the capture also holds what tests running beside
+        # this one log.
+        refute log =~ "gettext_locale: :always"
       end
     end
 

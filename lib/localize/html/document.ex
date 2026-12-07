@@ -23,7 +23,7 @@ defmodule Localize.HTML.Document do
 
   """
 
-  require Logger
+  require Localize.HTML.Optional
 
   @doc """
   Returns the `lang` and `dir` attributes of a document in a locale.
@@ -56,10 +56,12 @@ defmodule Localize.HTML.Document do
     end
   end
 
-  if Code.ensure_loaded?(Phoenix.Component) do
+  Localize.HTML.Optional.when_loaded Phoenix.Component do
     use Phoenix.Component
 
     alias Phoenix.LiveView.JS
+
+    require Logger
 
     @doc """
     Renders the `<html>` element of a root layout with the `lang` and `dir` of a locale.

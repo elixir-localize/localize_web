@@ -20,7 +20,7 @@ defmodule Localize.HTML.LanguageSwitcher do
 
   alias Localize.HTML.{Document, Options}
 
-  require Logger
+  require Localize.HTML.Optional
 
   @x_default "x-default"
 
@@ -228,8 +228,10 @@ defmodule Localize.HTML.LanguageSwitcher do
     locale in [@x_default, :"x-default"]
   end
 
-  if Code.ensure_loaded?(Phoenix.Component) do
+  Localize.HTML.Optional.when_loaded Phoenix.Component do
     use Phoenix.Component
+
+    require Logger
 
     @doc """
     Renders a language switcher: a `<nav>` holding a list of links to the page in each of its languages.

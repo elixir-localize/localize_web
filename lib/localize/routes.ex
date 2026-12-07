@@ -52,6 +52,11 @@ defmodule Localize.Routes do
 
   """
 
+  # Phoenix is an optional dependency. The route macros run while a
+  # Phoenix router compiles, so Phoenix is there whenever these helpers are
+  # called, but not always when this module is compiled.
+  @compile {:no_warn_undefined, Phoenix.Naming}
+
   @domain "routes"
   @path_separator "/"
   @interpolate ":"
