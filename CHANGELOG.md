@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file. This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.7.1] — Unreleased
+
+### Fixed
+
+* `Localize.Routes.Prefix.target/3`, `Localize.Plug.LocalePrefix` and its live hook redirect a locale prefix written another way (`/AR/about`, `/zh_hant/about`) to the canonical one with a `301`, where they served the page at every such address. An application whose links write `/en-GB/` now gets one redirect to `/en-gb/`.
+
 ## [1.7.0] — 2026-12-07
 
 ### Breaking changes

@@ -90,6 +90,21 @@ defmodule Localize.Plug.LocalePrefixTest do
       assert redirect(request("/EN/about/", [])) == {301, ["/about"], true}
     end
 
+    test "redirects a prefix written another way to the locale's prefix with a 301, keeping the query string" do
+      assert redirect(request("/FR/about", [])) == {301, ["/fr/about"], true}
+      assert redirect(request("/fra/about?page=2", [])) == {301, ["/fr/about?page=2"], true}
+      assert redirect(request("/Fr", [])) == {301, ["/fr"], true}
+
+      assert redirect(request("/fra/about", mode: :prefix_all)) == {301, ["/fr/about"], true}
+      assert redirect(request("/ENG/about", mode: :prefix_all)) == {301, ["/en/about"], true}
+
+      conn = request("/FR/about", [], conn: %{script_name: ["app"]})
+      assert redirect(conn) == {301, ["/app/fr/about"], true}
+
+      conn = request("/FR/about", [], method: :post)
+      assert served(conn) == {false, :fr, :path_prefix}
+    end
+
     test "serves a prefixed address in the locale it names" do
       assert served(request("/fr/about", [])) == {false, :fr, :path_prefix}
 
@@ -242,10 +257,15 @@ defmodule Localize.Plug.LocalePrefixTest do
       end
     end
 
-    test "passes a locale parameter naming a supported locale, in any case" do
-      for value <- ["fr", "FR", "de"] do
+    test "passes a locale parameter written as a supported locale's prefix, and redirects one written another way" do
+      for value <- ["fr", "de"] do
         conn = request("/#{value}/about", [], conn: %{path_params: %{"locale" => value}})
         assert {conn.halted, conn.status} == {false, nil}
+      end
+
+      for value <- ["FR", "fra"] do
+        conn = request("/#{value}/about", [], conn: %{path_params: %{"locale" => value}})
+        assert redirect(conn) == {301, ["/fr/about"], true}
       end
 
       assert redirect(request("/en/about", [], conn: %{path_params: %{"locale" => "en"}})) ==

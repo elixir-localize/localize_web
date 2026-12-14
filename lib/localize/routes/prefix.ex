@@ -16,7 +16,7 @@ defmodule Localize.Routes.Prefix do
 
   ### Prefixes
 
-  A first segment is a prefix only when it names a supported locale exactly: validated with `Localize.validate_locale/1`, it is the same language tag as a supported locale, validated the same way. So `/fr/about`, `/FR/about` and `/fra/about` name `fr`, and `/zh_hant/about` names `zh-Hant`, while `/fr-ca/about` is not French where only `fr` is supported, and a page slug is never read as a language by closeness. A prefix is written as the canonical tag of the supported locale it names, in lower case: `zh-Hant` is written `/zh-hant`.
+  A first segment is a prefix only when it names a supported locale exactly: validated with `Localize.validate_locale/1`, it is the same language tag as a supported locale, validated the same way. So `/fr/about`, `/FR/about` and `/fra/about` name `fr`, and `/zh_hant/about` names `zh-Hant`, while `/fr-ca/about` is not French where only `fr` is supported, and a page slug is never read as a language by closeness. A prefix is written as the canonical tag of the supported locale it names, in lower case: `zh-Hant` is written `/zh-hant`. `split/2` reads a prefix written any of those ways, and `target/3` redirects one written another way to the locale's prefix, so `/FR/about` goes to `/fr/about` and a page has one address in each language.
 
   ### URL modes
 
@@ -174,6 +174,8 @@ defmodule Localize.Routes.Prefix do
 
   * A path with a prefix is served in the locale it names, except that under `:prefix_others` a prefix naming the default locale is redirected with a `301` to the path without it, the default locale's one address.
 
+  * A prefix written other than as the locale's prefix, such as `/FR`, `/fra` or `/zh-Hant`, is redirected with a `301` to the same path with the locale's prefix, `/fr` or `/zh-hant`, under either URL mode.
+
   * A path with no prefix is, under `:prefix_others`, served in the default locale.
 
   * Under `:prefix_all`, a path with no prefix is served where it stands when `:unprefixed_locale` says a page is stored there, in the page's locale. Otherwise it is redirected with a `302` to its address in the visitor's locale, or in the default locale when the visitor's locale is not supported or `:exists?` says the page does not exist in it. When `:exists?` says the page exists in neither, it is served where it stands in the visitor's locale, for the application to answer, since a redirect would only move its not-found page.
@@ -231,6 +233,9 @@ defmodule Localize.Routes.Prefix do
       iex> locale.matched_locale_id
       :fr
 
+      iex> Localize.Routes.Prefix.target("/FR/about?page=2", :en, default: :en, supported: ["en", "fr"])
+      {:redirect, "/fr/about?page=2", 301}
+
   """
   @spec target(String.t(), locale() | nil, Keyword.t()) :: target() | {:error, Exception.t()}
   def target(path, locale, options \\ [])
@@ -246,6 +251,7 @@ defmodule Localize.Routes.Prefix do
          {:ok, {entry, rest}} <- split_entry(path, entries) do
       decide(mode, entry, %{
         rest: rest,
+        written: written_prefix(path),
         page: page_path(rest),
         locale: locale,
         default: default,
@@ -445,7 +451,7 @@ defmodule Localize.Routes.Prefix do
     if same_locale?(entry, context.default) do
       {:redirect, context.rest, 301}
     else
-      {:serve, entry}
+      serve_prefixed(entry, context)
     end
   end
 
@@ -456,8 +462,28 @@ defmodule Localize.Routes.Prefix do
     end
   end
 
-  defp decide(:prefix_all, entry, _context) do
-    {:serve, entry}
+  defp decide(:prefix_all, entry, context) do
+    serve_prefixed(entry, context)
+  end
+
+  # A prefixed path is served when its prefix is written as the locale's
+  # prefix. Written another way, as `/AR`, `/ara` or `/zh-Hant`, it is
+  # redirected with a `301` to that one address, so a page is never served
+  # at two addresses.
+  defp serve_prefixed(entry, context) do
+    with {:ok, prefix} <- Localize.LanguageTag.url_segment(entry) do
+      if prefix == context.written do
+        {:serve, entry}
+      else
+        {:redirect, prefixed(prefix, context.rest), 301}
+      end
+    end
+  end
+
+  # The first segment of a path as it is written.
+  defp written_prefix("/" <> relative) do
+    {segment, _tail} = first_segment(relative)
+    segment
   end
 
   # The visitor's locale among the supported ones, or the default locale

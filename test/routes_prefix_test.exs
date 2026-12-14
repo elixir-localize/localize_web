@@ -209,6 +209,26 @@ defmodule Localize.Routes.PrefixTest do
       end
     end
 
+    test "redirects a prefix written another way to the locale's prefix with a 301, under either mode" do
+      for mode <- [:prefix_others, :prefix_all], visitor <- [:en, :fr, nil] do
+        options = [mode: mode]
+
+        assert target("/FR/about", visitor, options) == {:redirect, "/fr/about", 301}
+        assert target("/fra/about", visitor, options) == {:redirect, "/fr/about", 301}
+        assert target("/Fr", visitor, options) == {:redirect, "/fr", 301}
+        assert target("/zh_hant/about", visitor, options) == {:redirect, "/zh-hant/about", 301}
+        assert target("/zh-Hant/about", visitor, options) == {:redirect, "/zh-hant/about", 301}
+
+        assert target("/FR/about?page=2#top", visitor, options) ==
+                 {:redirect, "/fr/about?page=2#top", 301}
+
+        assert target("/fr?page=2", visitor, options) == {:serve, :fr}
+      end
+
+      assert target("/ENG/about", :fr, mode: :prefix_all) == {:redirect, "/en/about", 301}
+      assert target("/ENG/about", :fr) == {:redirect, "/about", 301}
+    end
+
     test "under :prefix_all serves a prefixed path, and redirects an unprefixed one to the visitor's locale with a 302" do
       prefix_all = [mode: :prefix_all]
 

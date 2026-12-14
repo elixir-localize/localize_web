@@ -55,6 +55,13 @@ iex> Localize.Routes.Prefix.split("/fr-ca/about", ["en", "fr"])
 {:ok, {nil, "/fr-ca/about"}}
 ```
 
+A page has one address in each language, whose prefix is the locale's canonical tag in lower case. `target/3` redirects a prefix written any other way to it with a `301`, under either URL mode, so `/FR/about` and `/fra/about` go to `/fr/about`, and `/zh-Hant/about` to `/zh-hant/about`:
+
+```elixir
+iex> Localize.Routes.Prefix.target("/zh-Hant/blog?page=2", :en, default: :en, supported: ["en", "zh-Hant"])
+{:redirect, "/zh-hant/blog?page=2", 301}
+```
+
 ## An ordinary router
 
 Two plugs go in the pipeline. `Localize.Plug.PutLocale` finds the locale, from the prefix first, and `Localize.Plug.LocalePrefix` applies the mode, using `PutLocale`'s supported locales, default locale and parameter name:

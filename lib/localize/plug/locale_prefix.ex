@@ -8,7 +8,7 @@ defmodule Localize.Plug.LocalePrefix do
 
   * Under `:prefix_all`, every locale has a prefix. `/about` is redirected with a `302` to the address in the locale `PutLocale` found, `/fr/about`, or in the default locale when `:exists?` says the page does not exist in it. An address is served where it stands when `:unprefixed_locale` says a page with no prefix is stored there, or when `:exists?` says the page exists in neither locale.
 
-  * A prefixed address is served in the locale its prefix names.
+  * A prefixed address is served in the locale its prefix names. A prefix written another way, such as `/FR/about`, `/fra/about` or `/en-GB/about`, is redirected with a `301` to the locale's prefix, `/fr/about` or `/en-gb/about`, under either mode.
 
   A redirect keeps the query string, and is made only for a `GET` or `HEAD` request, since a browser follows a redirect of any other method with a `GET`; other requests are served in the locale `PutLocale` set. A `302` depends on the visitor, and carries the `vary` header `PutLocale` added for the sources it read. Under `:prefix_others` the address alone decides, so `PutLocale`'s `:from` needs only `:path_prefix` or `:path`: a source after it adds a `vary` the response does not need. A site whose URL mode is a function of the request gives `PutLocale` a `:from` function that returns the sources its mode needs.
 

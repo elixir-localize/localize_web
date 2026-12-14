@@ -235,6 +235,13 @@ defmodule Localize.LiveLocalePrefixTest do
       assert_redirect(view, "/about?page=2")
     end
 
+    test "redirects a prefix written another way to the locale's prefix, keeping the query string" do
+      {:ok, view, _html} = live(build_conn(), "/fr/about")
+
+      render_hook(view, "patch", %{"to" => "/DE/about?page=2"})
+      assert_redirect(view, "/de/about?page=2")
+    end
+
     test "sets the default locale for an unprefixed address under :prefix_others" do
       {:ok, view, _html} = live(build_conn(), "/fr/about")
 
@@ -308,6 +315,8 @@ defmodule Localize.LiveLocalePrefixTest do
       for {conn_fun, from, to, expected} <- [
             {&build_conn/0, "/fr/about", "/en/about", {:redirect, "/about"}},
             {&build_conn/0, "/fr/about", "/de/about", {:locale, "de"}},
+            {&build_conn/0, "/fr/about", "/deu/about", {:redirect, "/de/about"}},
+            {&prefix_all_conn/0, "/fr/about", "/DE/about", {:redirect, "/de/about"}},
             {&prefix_all_conn/0, "/fr/about", "/news", {:redirect, "/en/news"}},
             {&prefix_all_conn/0, "/fr/about", "/legal", {:locale, "de"}},
             {&prefix_all_conn/0, "/fr/about", "/draft", {:locale, "fr"}}

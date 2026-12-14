@@ -5,7 +5,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
     A `push_patch` or a `navigate` within one live session reaches `handle_params/3`, not the router's pipeline, so the plug does not see it. This hook attaches a `handle_params` hook that makes the same decision, with `Localize.Routes.Prefix.target/3`, for the URI of every navigation:
 
-    * A prefixed address sets the locale it names, for Localize and Gettext.
+    * A prefixed address sets the locale it names, for Localize and Gettext. A prefix written another way, such as `/FR/about`, is redirected to the locale's prefix, `/fr/about`, under either mode.
 
     * Under `:prefix_others`, an address with no prefix sets the default locale, and the default locale's prefix is redirected to the address without it.
 
