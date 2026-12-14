@@ -5,6 +5,10 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  # Weekly, so a new release of a dependency that breaks localize_web
+  # fails the dependencies job below between pushes.
+  schedule:
+    - cron: "0 6 * * 1"
 
 env:
   MIX_ENV: test
@@ -30,29 +34,29 @@ jobs:
           - elixir: "1.17.3-otp-26"
             otp: "26.2.5.21"
           - elixir: "1.17.3-otp-27"
-            otp: "27.3.4.20"
+            otp: "27.3.4.21"
 
           # Elixir 1.18 — tested on OTP 26–27
           - elixir: "1.18.6-otp-26"
             otp: "26.2.5.21"
           - elixir: "1.18.6-otp-27"
-            otp: "27.3.4.20"
+            otp: "27.3.4.21"
 
           # Elixir 1.19 — tested on OTP 26–28
           - elixir: "1.19.7-otp-26"
             otp: "26.2.5.21"
           - elixir: "1.19.7-otp-27"
-            otp: "27.3.4.20"
+            otp: "27.3.4.21"
           - elixir: "1.19.7-otp-28"
-            otp: "28.5.0.9"
+            otp: "28.5.0.10"
 
           # Elixir 1.20 — tested on OTP 27–29
           - elixir: "1.20.5-otp-27"
-            otp: "27.3.4.20"
+            otp: "27.3.4.21"
           - elixir: "1.20.5-otp-28"
-            otp: "28.5.0.9"
+            otp: "28.5.0.10"
           - elixir: "1.20.5-otp-29"
-            otp: "29.1.3"
+            otp: "29.2"
             lint: true
 
     steps:
@@ -126,3 +130,38 @@ jobs:
         env:
           MIX_ENV: release
         run: mix docs --warnings-as-errors
+
+  # The test rows run the committed mix.lock. A consumer resolves the
+  # newest versions the requirements allow, so this job unlocks every
+  # dependency and runs the suite against what a fresh install gets.
+  dependencies:
+    name: "Dependencies: latest"
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - elixir: "1.20.5-otp-29"
+            otp: "29.2"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Elixir
+        uses: erlef/setup-beam@v1
+        with:
+          elixir-version: ${{ matrix.elixir }}
+          otp-version: ${{ matrix.otp }}
+
+      - name: Resolve dependencies afresh
+        run: |
+          mix deps.unlock --all
+          mix deps.get
+
+      - name: Compile (warnings as errors)
+        run: mix compile --warnings-as-errors
+
+      - name: Run tests
+        run: mix test
