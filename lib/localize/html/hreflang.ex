@@ -14,7 +14,8 @@ defmodule Localize.HTML.Hreflang do
   must be fully qualified.
 
   * `alternates/2` returns the validated set as a list of `{hreflang, url}`
-    pairs, for an application that builds its own head tags or sitemap.
+    pairs, for an application that builds its own head tags or sitemap. Given
+    a list of pairs it keeps their order; given a map it sorts them.
 
   * `links/2` renders the same set as `link` tags.
 
@@ -36,13 +37,15 @@ defmodule Localize.HTML.Hreflang do
   @invalid_modes [:error, :skip]
 
   @doc """
-  Returns the validated `hreflang` set for a map of locale to URL.
+  Returns the validated `hreflang` set for a page's URL in each of its locales.
 
   ### Arguments
 
-  * `alternates` is a map of locale to fully-qualified URL. A locale may be
-    any term `Localize.validate_locale/1` accepts, or the string `"x-default"`
-    to designate the fallback variant. `nil` is an empty set.
+  * `alternates` is a map of locale to fully-qualified URL, or a list of
+    `{locale, url}` pairs whose order the set keeps, such as a site's own
+    order of its languages. A locale may be any term
+    `Localize.validate_locale/1` accepts, or the string `"x-default"` to
+    designate the fallback variant. `nil` is an empty set.
 
   * `options` is a keyword list of options.
 
@@ -60,11 +63,12 @@ defmodule Localize.HTML.Hreflang do
   ### Returns
 
   * `{:ok, alternates}` where `alternates` is a list of `{hreflang, url}`
-    pairs, both strings, sorted by `hreflang` with `"x-default"` last, or
+    pairs, both strings: in the order of a list, and for a map sorted by
+    `hreflang` with `"x-default"` last, or
 
   * `{:error, exception}` if, under `invalid: :error`, a locale is not
     recognised or a URL is not fully qualified, or if `alternates` is not a
-    map or an option is not valid.
+    map or a list of pairs, or an option is not valid.
 
   ### Examples
 
@@ -91,8 +95,20 @@ defmodule Localize.HTML.Hreflang do
       iex> receive do: (result -> result)
       {:ok, [{"en", "https://example.com/"}]}
 
+      iex> Localize.HTML.Hreflang.alternates([
+      ...>   {"fa", "https://example.com/fa/"},
+      ...>   {:en, "https://example.com/"},
+      ...>   {"x-default", "https://example.com/"}
+      ...> ])
+      {:ok,
+       [
+         {"fa", "https://example.com/fa/"},
+         {"en", "https://example.com/"},
+         {"x-default", "https://example.com/"}
+       ]}
+
   """
-  @spec alternates(map() | nil, keyword()) ::
+  @spec alternates(map() | [{term(), String.t()}] | nil, keyword()) ::
           {:ok, [{String.t(), String.t()}]} | {:error, Exception.t()}
   def alternates(alternates, options \\ [])
 
@@ -110,22 +126,26 @@ defmodule Localize.HTML.Hreflang do
     end
   end
 
+  def alternates(alternates, options) when is_list(alternates) do
+    with {:ok, settings} <- settings(options),
+         :ok <- check_pairs(alternates) do
+      alternates
+      |> Enum.reduce_while({:ok, []}, &add_alternate(&1, &2, settings))
+      |> in_given_order()
+    end
+  end
+
   def alternates(alternates, _options) do
-    {:error,
-     Localize.InvalidValueError.exception(
-       value: alternates,
-       expected: "a map of locale to fully-qualified URL"
-     )}
+    {:error, invalid_alternates(alternates)}
   end
 
   @doc """
-  Builds `link` tags for a map of locale to URL.
+  Builds `link` tags for a page's URL in each of its locales.
 
   ### Arguments
 
-  * `alternates` is a map of locale to fully-qualified URL. A locale may be
-    any term `Localize.validate_locale/1` accepts, or the string `"x-default"`
-    to designate the fallback variant.
+  * `alternates` is a map of locale to fully-qualified URL, or a list of
+    `{locale, url}` pairs, as `alternates/2` takes it.
 
   * `options` is a keyword list of options.
 
@@ -164,7 +184,8 @@ defmodule Localize.HTML.Hreflang do
       Localize.RelativeUrlError
 
   """
-  @spec links(map() | nil, keyword()) :: {:ok, Phoenix.HTML.safe()} | {:error, Exception.t()}
+  @spec links(map() | [{term(), String.t()}] | nil, keyword()) ::
+          {:ok, Phoenix.HTML.safe()} | {:error, Exception.t()}
   def links(alternates, options \\ []) do
     with {:ok, pairs} <- alternates(alternates, options) do
       tags = Enum.map(pairs, &link_tag/1)
@@ -227,6 +248,38 @@ defmodule Localize.HTML.Hreflang do
 
   defp sorted({:error, exception}) do
     {:error, exception}
+  end
+
+  # A list keeps the order it was given in; the pairs were gathered in
+  # reverse.
+  defp in_given_order({:ok, pairs}) do
+    {:ok, Enum.reverse(pairs)}
+  end
+
+  defp in_given_order({:error, exception}) do
+    {:error, exception}
+  end
+
+  defp check_pairs(alternates) do
+    case Enum.reject(alternates, &pair?/1) do
+      [] -> :ok
+      [_ | _] -> {:error, invalid_alternates(alternates)}
+    end
+  end
+
+  defp pair?({_locale, _url}) do
+    true
+  end
+
+  defp pair?(_element) do
+    false
+  end
+
+  defp invalid_alternates(alternates) do
+    Localize.InvalidValueError.exception(
+      value: alternates,
+      expected: "a map of locale to fully-qualified URL, or a list of {locale, url} pairs"
+    )
   end
 
   defp alternate(locale, url, canonicalize?) do

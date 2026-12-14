@@ -189,6 +189,46 @@ defmodule Localize.HTML.HreflangTest do
     end
   end
 
+  describe "a list of {locale, url} pairs" do
+    @site_order [
+      {"fa", "https://example.com/fa/"},
+      {"en", "https://example.com/"},
+      {"x-default", "https://example.com/"},
+      {"de", "https://example.com/de/"}
+    ]
+
+    test "keeps the order it is given in, x-default included" do
+      assert Hreflang.alternates(@site_order) == {:ok, @site_order}
+
+      assert Hreflang.alternates(es_MX: "https://example.com/mx/", en: "https://example.com/") ==
+               {:ok, [{"es-MX", "https://example.com/mx/"}, {"en", "https://example.com/"}]}
+    end
+
+    test "is rendered by links/2 in the same order" do
+      html = render(@site_order)
+      hreflangs = Regex.scan(~r/hreflang="([^"]+)"/, html, capture: :all_but_first)
+      assert List.flatten(hreflangs) == ["fa", "en", "x-default", "de"]
+    end
+
+    test "leaves out an entry that is not valid with invalid: :skip, keeping the order of the rest" do
+      ExUnit.CaptureLog.capture_log(fn ->
+        send(
+          self(),
+          {:result, Hreflang.alternates([{"es-SP", "/x"} | @site_order], invalid: :skip)}
+        )
+      end)
+
+      assert_received {:result, {:ok, @site_order}}
+
+      assert {:error, %{__exception__: true}} =
+               Hreflang.alternates([{"es-SP", "/x"} | @site_order])
+    end
+
+    test "returns no pairs for an empty list" do
+      assert Hreflang.alternates([]) == {:ok, []}
+    end
+  end
+
   describe "invalid: :skip" do
     @mixed %{
       "en" => "https://example.com/",
@@ -232,7 +272,9 @@ defmodule Localize.HTML.HreflangTest do
     test "returns an error, never raises, for a value or option it cannot use" do
       for {alternates, options} <- [
             {"https://example.com/", []},
-            {[{"en", "https://example.com/"}], []},
+            {["en"], []},
+            {[{"en", "https://example.com/"}, :fr], []},
+            {[{"en", "https://example.com/", "x"}], []},
             {42, []},
             {%{"en" => "https://example.com/"}, invalid: :ignore},
             {%{"en" => "https://example.com/"}, :skip},

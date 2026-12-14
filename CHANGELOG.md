@@ -10,6 +10,8 @@ All notable changes to this project will be documented in this file. This projec
 
 * `Localize.Plug.PutLocale` takes a `{Module, function}` or `{Module, function, args}` `:gettext`, called with the `conn` and options, which returns the Gettext backends for the request, for an application whose backends are known only at runtime.
 
+* `Localize.HTML.Hreflang.alternates/2` and `links/2` take a list of `{locale, url}` pairs and keep its order, as `LanguageSwitcher.links/2` does; a map is still sorted by tag.
+
 ### Fixed
 
 * `Localize.Routes.Prefix.target/3`, `Localize.Plug.LocalePrefix` and its live hook no longer redirect off the site: `/en/\evil.com`, and `/en//evil.com` on a live navigation, answered `301` to `/\evil.com` or `//evil.com`, which a browser follows to another host. The separators at the start of a path, and after its prefix, are now read as one `/`, in `path/3` too.

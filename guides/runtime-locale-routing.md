@@ -323,7 +323,7 @@ Render the switcher with `navigate`, so a LiveView remounts in the chosen langua
 
 `hreflang` annotations need absolute URLs; prefix each path with the site's origin before passing the map to `Localize.HTML.Hreflang.links/2`. Under `:prefix_all`, the unprefixed address, which redirects each visitor to their language, is the natural `x-default`.
 
-An application that builds its own head tags or sitemap takes the same validated set as data from `Localize.HTML.Hreflang.alternates/2`. A list of languages kept as data may hold one that no longer validates; `invalid: :skip` logs such an entry and leaves it out, where by default it fails the set:
+An application that builds its own head tags or sitemap takes the same validated set as data from `Localize.HTML.Hreflang.alternates/2`. Given a map it sorts the set by tag, with `x-default` last; given a list of `{locale, url}` pairs, such as the editions of a page in the site's own order, it keeps that order, as the language switcher does. A list of languages kept as data may hold one that no longer validates; `invalid: :skip` logs such an entry and leaves it out, where by default it fails the set:
 
 ```elixir
 iex> Localize.HTML.Hreflang.alternates(%{
