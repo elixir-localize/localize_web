@@ -18,7 +18,7 @@ Work planned for `localize_web`. Design documents, when a task needs one, live u
 
 * [x] **Let `LocalePrefix` skip a request** — `:skip?`, a function of the request, for the plug and the live hook. 2026-12-14, unreleased (1.8.0). Raised in mishka-group/mishka_cms_core#201.
 
-* [x] **Never redirect off the site** — the separators at the start of a path, and after its prefix, are read as one `/`, so `/en/\evil.com` no longer answers `301` to `/\evil.com`. 2026-12-14, unreleased (1.7.2).
+* [x] **Never redirect off the site** — the separators at the start of a path, and after its prefix, are read as one `/`, so `/en/\evil.com` no longer answers `301` to `/\evil.com`. 2026-12-14, unreleased (1.8.0).
 
 * [x] **Derive a year's months from `Month`'s `:year`** — without `:months`, the list is every month of `:year` by the calendar's own `months_in_year/1`, and `:year` defaults to the current year in the calendar. 2026-12-02, unreleased (1.7.0).
 
