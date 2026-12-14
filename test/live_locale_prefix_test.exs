@@ -15,6 +15,10 @@ defmodule Localize.LiveLocalePrefixTest.Sites do
     rest != "/news" or locale.matched_locale_id == :en
   end
 
+  def kept?(%Localize.Routes.Request{path: path}) do
+    String.ends_with?(path, "/kept")
+  end
+
   def stored_locale(%Localize.Routes.Request{}, "/legal") do
     "de"
   end
@@ -92,7 +96,8 @@ defmodule Localize.LiveLocalePrefixTest.Router do
     plug(Localize.Plug.LocalePrefix,
       mode: {Sites, :url_mode},
       exists?: {Sites, :published?},
-      unprefixed_locale: {Sites, :stored_locale}
+      unprefixed_locale: {Sites, :stored_locale},
+      skip?: {Sites, :kept?}
     )
   end
 
@@ -113,6 +118,7 @@ defmodule Localize.LiveLocalePrefixTest.Router do
         live("/contact", PageLive, :contact)
         live("/legal", PageLive, :legal)
         live("/draft", PageLive, :draft)
+        live("/kept", PageLive, :kept)
       end
     end
   end
@@ -247,6 +253,18 @@ defmodule Localize.LiveLocalePrefixTest do
 
       render_hook(view, "patch", %{"to" => "/en//about?page=2"})
       assert_redirect(view, "/about?page=2")
+    end
+
+    test "leaves a navigation :skip? says to skip as it is" do
+      for {conn_fun, to} <- [{&build_conn/0, "/en/kept"}, {&prefix_all_conn/0, "/kept"}] do
+        http = get(Plug.Test.init_test_session(conn_fun.(), %{"localize_locale" => "fr"}), to)
+        assert http.status == 200
+
+        {:ok, view, _html} = live(conn_fun.(), "/fr/about")
+        html = render_hook(view, "patch", %{"to" => to})
+        assert text(html, "locale") == "fr"
+        assert text(html, "uri") =~ to
+      end
     end
 
     test "sets the default locale for an unprefixed address under :prefix_others" do

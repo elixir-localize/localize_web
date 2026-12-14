@@ -67,6 +67,18 @@ defmodule Localize.Plug.LocalePrefixTest do
     locale.matched_locale_id in Map.get(published, rest, [])
   end
 
+  def rewritten?(%Localize.Routes.Request{assigns: assigns}) do
+    Map.get(assigns, :rewritten, false)
+  end
+
+  def path_in?(%Localize.Routes.Request{path: path}, paths) do
+    if path in paths do
+      true
+    else
+      :no
+    end
+  end
+
   def bad_mode(_conn) do
     :prefix_some
   end
@@ -280,6 +292,35 @@ defmodule Localize.Plug.LocalePrefixTest do
                {301, ["/about"], true}
     end
 
+    test "leaves a request :skip? says to skip as it is, and puts its settings on the conn" do
+      skip = [skip?: {__MODULE__, :rewritten?}]
+
+      for {path, locale} <- [{"/en/about", :en}, {"/FR/about", :fr}, {"/en/\\evil.com", :en}] do
+        conn = request(path, skip, conn: %{assigns: %{rewritten: true}})
+        assert served(conn) == {false, locale, :path_prefix}
+        assert LocalePrefix.get_settings(conn).skip? == {__MODULE__, :rewritten?}
+      end
+
+      conn = request("/about", [mode: :prefix_all] ++ skip, conn: %{assigns: %{rewritten: true}})
+      assert {conn.halted, conn.status} == {false, nil}
+
+      conn =
+        request("/blog/about", skip,
+          conn: %{assigns: %{rewritten: true}, path_params: %{"locale" => "blog"}}
+        )
+
+      assert {conn.halted, conn.status} == {false, nil}
+
+      assert redirect(request("/en/about", skip)) == {301, ["/about"], true}
+    end
+
+    test "takes anything :skip? returns but true as false" do
+      skip = [skip?: {__MODULE__, :path_in?, [["/en/about"]]}]
+
+      assert served(request("/en/about", skip)) == {false, :en, :path_prefix}
+      assert redirect(request("/en/news", skip)) == {301, ["/news"], true}
+    end
+
     test "reads the parameter named by :param, or by PutLocale's :param" do
       assert_raise LocalePrefix.NotFoundError, fn ->
         request("/blog/about", [param: "lang"], conn: %{path_params: %{"lang" => "blog"}})
@@ -308,7 +349,8 @@ defmodule Localize.Plug.LocalePrefixTest do
                supported: ["de", "fr"],
                param: "locale",
                exists?: nil,
-               unprefixed_locale: nil
+               unprefixed_locale: nil,
+               skip?: nil
              }
 
       assert redirect(
@@ -368,6 +410,8 @@ defmodule Localize.Plug.LocalePrefixTest do
             [exists?: fn _conn, _rest, _locale -> true end],
             [unprefixed_locale: fn _conn, _path -> "fr" end],
             [unprefixed_locale: "fr"],
+            [skip?: true],
+            [skip?: fn _request -> true end],
             [param: ""],
             [default: 42],
             [prefix: "x"]

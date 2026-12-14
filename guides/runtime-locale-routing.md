@@ -178,11 +178,13 @@ end
 
 Only the catch-all scope pipes through `Localize.Plug.LocalePrefix`, so a route Phoenix owns, such as `/admin`, keeps its address under `:prefix_all` even when an author publishes a page at `/en/admin`: the static route wins the match, and the URL mode is never applied to it.
 
-`Localize.Plug.LocalePrefix` calls its functions with a `Localize.Routes.Request`, which holds the host, the path, the session and the assigns. `Localize.Live.LocalePrefix` calls `:exists?` and `:unprefixed_locale` with one built from the navigation, so a function that finds the site from the host works for both. `Localize.Plug.PutLocale` calls its `:supported`, `:default` and `:from` functions with the `conn` and its options instead, so write each site lookup once, against a request, and give `PutLocale` a function of the `conn` that builds the request with `Localize.Routes.Request.from_conn/1` and calls it. Under `:prefix_all`, for an address with no prefix:
+`Localize.Plug.LocalePrefix` calls its functions with a `Localize.Routes.Request`, which holds the host, the path, the session and the assigns. `Localize.Live.LocalePrefix` calls `:exists?`, `:unprefixed_locale` and `:skip?` with one built from the navigation, so a function that finds the site from the host works for both. `Localize.Plug.PutLocale` calls its `:supported`, `:default` and `:from` functions with the `conn` and its options instead, so write each site lookup once, against a request, and give `PutLocale` a function of the `conn` that builds the request with `Localize.Routes.Request.from_conn/1` and calls it. Under `:prefix_all`, for an address with no prefix:
 
 * **`:unprefixed_locale`** returns the locale of a page stored at the address with no prefix, which is served where it stands in that locale rather than moved under a language it does not have.
 
 * **`:exists?`** is asked of the visitor's language and then the default locale, and the address is redirected to the first that has the page. A page in neither is served where it stands, in the visitor's language, so the application answers with its not-found page rather than redirecting to one.
+
+A CMS with redirect rules of its own, which serve one address's page at another, gives the plug and the live hook `:skip?`: a function of the request that returns `true` for a request they leave alone, unredirected and in the locale it already has. Mark such a request in `conn.assigns` before the plug runs, and `:skip?` reads the mark from the request's `:assigns`.
 
 ```elixir
 defmodule MyApp.Sites do

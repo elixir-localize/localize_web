@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file. This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.8.0] — Unreleased
+
+### Added
+
+* `Localize.Plug.LocalePrefix` and its live hook take `:skip?`, a function of the request that returns `true` for a request they leave alone, such as an address the application's own redirect rules rewrote.
+
 ## [1.7.2] — Unreleased
 
 ### Fixed

@@ -157,4 +157,4 @@ Full documentation is available on [HexDocs](https://hexdocs.pm/localize_web).
 
 ## License
 
-Localize Web is released under the Apache License 2.0; see [LICENSE.md](https://github.com/elixir-localize/localize_web/blob/v1.7.2/LICENSE.md).
+Localize Web is released under the Apache License 2.0; see [LICENSE.md](https://github.com/elixir-localize/localize_web/blob/v1.8.0/LICENSE.md).

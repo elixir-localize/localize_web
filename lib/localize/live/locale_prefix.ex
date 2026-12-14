@@ -17,7 +17,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
     ### Settings
 
-    The hook uses the settings `Localize.Plug.LocalePrefix` resolved for the request that rendered the page: its URL mode, default locale, supported locales, locale parameter, and `:exists?` and `:unprefixed_locale` functions. `session/1`, given as the `:session` of the live session, signs them into the page with the locale `Localize.Plug.PutLocale` set, without writing the session cookie, so a site whose settings are functions of the request resolves them once and every navigation in the live session uses them. An `:exists?` or `:unprefixed_locale` function is called with a `t:Localize.Routes.Request.t/0` built from the navigation's URI, the session and the socket's assigns.
+    The hook uses the settings `Localize.Plug.LocalePrefix` resolved for the request that rendered the page: its URL mode, default locale, supported locales, locale parameter, and `:exists?`, `:unprefixed_locale` and `:skip?` functions. `session/1`, given as the `:session` of the live session, signs them into the page with the locale `Localize.Plug.PutLocale` set, without writing the session cookie, so a site whose settings are functions of the request resolves them once and every navigation in the live session uses them. An `:exists?`, `:unprefixed_locale` or `:skip?` function is called with a `t:Localize.Routes.Request.t/0` built from the navigation's URI, the session and the socket's assigns, and a navigation `:skip?` returns `true` for is left as it is.
 
     The hook also puts the settings on the socket, where `Localize.Routes.Prefix.localized_path/3` reads them: `localized_path(@socket, ~p"/about")`.
 
@@ -183,7 +183,10 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
           socket =
             socket
-            |> put_private(@private_key, Map.drop(settings, [:exists?, :unprefixed_locale]))
+            |> put_private(
+              @private_key,
+              Map.drop(settings, [:exists?, :unprefixed_locale, :skip?])
+            )
             |> attach_hook(@private_key, :handle_params, fn _params, uri, socket ->
               navigate(uri, socket, context)
             end)
@@ -210,10 +213,8 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     end
 
     defp navigate(uri, socket, context) do
-      settings = context.settings
       %URI{host: host, path: uri_path, query: query} = URI.parse(uri)
       {script, path} = Prefix.__split_script__(uri_path || "/", socket)
-      check_locale_param!(socket, host, path, settings)
 
       request =
         struct!(Request,
@@ -223,8 +224,19 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
           assigns: socket.assigns
         )
 
+      if PrefixPlug.skipped?(request, context.settings.skip?) do
+        {:cont, socket}
+      else
+        route(request, socket, script, query, context)
+      end
+    end
+
+    defp route(request, socket, script, query, context) do
+      settings = context.settings
+      check_locale_param!(socket, request.host, request.path, settings)
+
       target =
-        Prefix.target(path, Localize.get_locale(),
+        Prefix.target(request.path, Localize.get_locale(),
           mode: settings.mode,
           default: settings.default,
           supported: settings.supported,
@@ -331,7 +343,8 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         "supported" => supported_strings(settings.supported),
         "param" => settings.param,
         "exists?" => Map.get(settings, :exists?),
-        "unprefixed_locale" => Map.get(settings, :unprefixed_locale)
+        "unprefixed_locale" => Map.get(settings, :unprefixed_locale),
+        "skip?" => Map.get(settings, :skip?)
       }
     end
 
@@ -343,7 +356,8 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
          supported: settings["supported"],
          param: settings["param"] || "locale",
          exists?: settings["exists?"],
-         unprefixed_locale: settings["unprefixed_locale"]
+         unprefixed_locale: settings["unprefixed_locale"],
+         skip?: settings["skip?"]
        }}
     end
 
