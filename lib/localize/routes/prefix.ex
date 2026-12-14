@@ -18,6 +18,8 @@ defmodule Localize.Routes.Prefix do
 
   A first segment is a prefix only when it names a supported locale exactly: validated with `Localize.validate_locale/1`, it is the same language tag as a supported locale, validated the same way. So `/fr/about`, `/FR/about` and `/fra/about` name `fr`, and `/zh_hant/about` names `zh-Hant`, while `/fr-ca/about` is not French where only `fr` is supported, and a page slug is never read as a language by closeness. A prefix is written as the canonical tag of the supported locale it names, in lower case: `zh-Hant` is written `/zh-hant`. `split/2` reads a prefix written any of those ways, and `target/3` redirects one written another way to the locale's prefix, so `/FR/about` goes to `/fr/about` and a page has one address in each language.
 
+  The separators at the start of a path, and after its prefix, are read as one `/`, so `/en//evil.com` is read as `/en/evil.com` and `//evil.com` as `/evil.com`: no path or redirect these functions return begins with `//` or `/\\`, which a browser reads as an address on another host.
+
   ### URL modes
 
   * `:prefix_others`, the default, gives the default locale no prefix: `/about` is the default locale's address and `/fr/about` the French one.
@@ -32,6 +34,7 @@ defmodule Localize.Routes.Prefix do
 
   @modes [:prefix_others, :prefix_all]
   @default_mode :prefix_others
+  @leading_separators [?/, ?\\, ?\t, ?\n, ?\r]
 
   @typedoc "A URL mode, as the module documentation describes it."
   @type mode :: :prefix_others | :prefix_all
@@ -481,7 +484,8 @@ defmodule Localize.Routes.Prefix do
   end
 
   # The first segment of a path as it is written.
-  defp written_prefix("/" <> relative) do
+  defp written_prefix(path) do
+    "/" <> relative = one_leading_slash(path)
     {segment, _tail} = first_segment(relative)
     segment
   end
@@ -613,14 +617,15 @@ defmodule Localize.Routes.Prefix do
 
   # The supported locale the first segment of a path names, and the path
   # without it.
-  defp split_entry("/" <> relative = path, entries) do
+  defp split_entry("/" <> _relative = path, entries) do
+    "/" <> relative = path = one_leading_slash(path)
     {segment, tail} = first_segment(relative)
     entry = find_entry(segment, entries)
 
     if is_nil(entry) do
       {:ok, {nil, path}}
     else
-      {:ok, {entry, absolute(tail)}}
+      {:ok, {entry, one_leading_slash(absolute(tail))}}
     end
   end
 
@@ -639,6 +644,19 @@ defmodule Localize.Routes.Prefix do
       :nomatch ->
         {relative, ""}
     end
+  end
+
+  # A browser reads a path that begins with `//` or `/\`, or with a tab or
+  # line break among its first separators, which it strips, as an address
+  # on another host. The separators at the start of a path are read as one `/`,
+  # so no path or redirect this module returns leaves the site: `/en//evil.com`
+  # and `/en/\evil.com` give `/evil.com`.
+  defp one_leading_slash(<<"/", next, rest::binary>>) when next in @leading_separators do
+    one_leading_slash("/" <> rest)
+  end
+
+  defp one_leading_slash(path) do
+    path
   end
 
   defp absolute("/" <> _path = path) do

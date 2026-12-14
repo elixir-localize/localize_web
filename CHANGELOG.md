@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file. This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.7.2] — Unreleased
+
+### Fixed
+
+* `Localize.Routes.Prefix.target/3`, `Localize.Plug.LocalePrefix` and its live hook no longer redirect off the site: `/en/\evil.com`, and `/en//evil.com` on a live navigation, answered `301` to `/\evil.com` or `//evil.com`, which a browser follows to another host. The separators at the start of a path, and after its prefix, are now read as one `/`, in `path/3` too.
+
 ## [1.7.1] — 2026-12-14
 
 ### Fixed

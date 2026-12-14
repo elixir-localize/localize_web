@@ -2,6 +2,14 @@
 
 Work planned for `localize_web`. Design documents, when a task needs one, live under `plans/`; shipped changes are described in the [CHANGELOG](CHANGELOG.md).
 
+## Open
+
+* [ ] **Let `LocalePrefix` skip a request** — Mishka skips an address its redirect rules rewrote (`conn.private[:mishka_cms_rewrite]`) with a wrapper plug, since `LocalePrefix` acts on every request in its pipeline. A `:skip?` function of the request would let a site leave such requests alone. Raised in mishka-group/mishka_cms_core#201.
+
+* [ ] **Take `PutLocale`'s `:gettext` from the request** — `:gettext` is a fixed list at `init/1`, but a CMS knows its backends only at runtime, so Mishka sets Gettext itself. Accept `{Module, function}` and `{Module, function, args}`, as `:supported` and `:default` do. Raised in mishka-group/mishka_cms_core#201.
+
+* [ ] **Keep the order of an `Hreflang.alternates/2` list** — it sorts by tag, so Mishka puts the links back in the site's order; `LanguageSwitcher.links/2` already keeps the order of a list. Raised in mishka-group/mishka_cms_core#206.
+
 ## Deferred
 
 * [ ] **Call PutLocale's site lookups with a request** — `PutLocale` calls `:supported`, `:default` and `:from` functions with `(conn, options)` while `LocalePrefix` calls its functions with a `Localize.Routes.Request`, so a site writes each lookup twice. Decided 2026-11-29 for 2.0: call them with a `Request`; `{Module, function}` sources keep the `conn`. Until then the guides show the `Request.from_conn/1` adapter. Mishka gap 28.
@@ -9,6 +17,8 @@ Work planned for `localize_web`. Design documents, when a task needs one, live u
 * [ ] **Store only a chosen locale by default** — `Localize.Plug.PutSession` stores a locale from any source unless given `:from`, so an application gets the first-visit cookie until it opts out. Parked for 2.0: the new default breaks a LiveView in a live session that has not been given `Localize.Plug.live_session_locale/1`.
 
 ## Done
+
+* [x] **Never redirect off the site** — the separators at the start of a path, and after its prefix, are read as one `/`, so `/en/\evil.com` no longer answers `301` to `/\evil.com`. 2026-12-14, unreleased (1.7.2).
 
 * [x] **Derive a year's months from `Month`'s `:year`** — without `:months`, the list is every month of `:year` by the calendar's own `months_in_year/1`, and `:year` defaults to the current year in the calendar. 2026-12-02, unreleased (1.7.0).
 

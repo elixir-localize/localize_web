@@ -157,6 +157,13 @@ defmodule Localize.Routes.PrefixTest do
                {:ok, "/zh-hant/about"}
     end
 
+    test "never returns a path that a browser reads as another host" do
+      assert path("/en//evil.com", :en) == {:ok, "/evil.com"}
+      assert path("/fr/\\evil.com", :en) == {:ok, "/evil.com"}
+      assert path("//evil.com", :en) == {:ok, "/evil.com"}
+      assert path("/\\evil.com", :fr) == {:ok, "/fr/evil.com"}
+    end
+
     test "takes the default locale and the configured locales by default" do
       assert Prefix.path("/about", :fr) == {:ok, "/fr/about"}
       assert Prefix.path("/fr/about", :en) == {:ok, "/about"}
@@ -254,6 +261,41 @@ defmodule Localize.Routes.PrefixTest do
                {:redirect, "/fr/about?page=2", 302}
 
       assert target("/?page=2", :fr, mode: :prefix_all) == {:redirect, "/fr?page=2", 302}
+    end
+
+    test "never redirects to an address on another host" do
+      paths = [
+        "/en//evil.com",
+        "/EN//evil.com",
+        "/en/\\evil.com",
+        "/en//\\evil.com",
+        "/en/\t/evil.com",
+        "/en/\n\\evil.com",
+        "//evil.com",
+        "/\\evil.com",
+        "/FR//evil.com"
+      ]
+
+      locations =
+        for mode <- [:prefix_others, :prefix_all],
+            visitor <- [:en, :fr, nil],
+            path <- paths,
+            {:redirect, location, _status} <- [target(path, visitor, mode: mode)] do
+          {path, location}
+        end
+
+      assert match?([_ | _], locations)
+
+      for {path, location} <- locations do
+        refute location =~ ~r"^/[/\\\t\n\r]", "#{inspect(path)} gave #{inspect(location)}"
+      end
+
+      assert target("/en//evil.com/x?q=1", :fr) == {:redirect, "/evil.com/x?q=1", 301}
+      assert target("/en/\\evil.com", :fr) == {:redirect, "/evil.com", 301}
+      assert target("/FR//evil.com", :fr) == {:redirect, "/fr/evil.com", 301}
+      assert target("//evil.com", :fr, mode: :prefix_all) == {:redirect, "/fr/evil.com", 302}
+      assert target("/en/%2F%2Fevil.com", :fr) == {:redirect, "/%2F%2Fevil.com", 301}
+      assert target("/en?next=//evil.com", :fr) == {:redirect, "/?next=//evil.com", 301}
     end
 
     test "redirects to the default locale when :exists? says the page is not in the visitor's" do

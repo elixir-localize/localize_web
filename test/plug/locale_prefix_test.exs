@@ -105,6 +105,14 @@ defmodule Localize.Plug.LocalePrefixTest do
       assert served(conn) == {false, :fr, :path_prefix}
     end
 
+    test "never redirects to an address on another host" do
+      assert redirect(request("/en/\\evil.com", [])) == {301, ["/evil.com"], true}
+      assert redirect(request("/EN/\\evil.com", [])) == {301, ["/evil.com"], true}
+      assert redirect(request("/en//evil.com?q=1", [])) == {301, ["/evil.com?q=1"], true}
+      assert redirect(request("/en/%5Cevil.com", [])) == {301, ["/%5Cevil.com"], true}
+      assert redirect(request("/\\evil.com", mode: :prefix_all)) == {302, ["/en/evil.com"], true}
+    end
+
     test "serves a prefixed address in the locale it names" do
       assert served(request("/fr/about", [])) == {false, :fr, :path_prefix}
 
