@@ -10,6 +10,19 @@ defmodule Localize.Plug.PutLocaleTest do
 
   @default_locale Localize.default_locale()
 
+  def site_backends(%Plug.Conn{host: "site.example"}, options, extra) do
+    send(self(), {:gettext_options, options})
+    [MyApp.Gettext | extra]
+  end
+
+  def site_backends(%Plug.Conn{}, _options, _extra) do
+    []
+  end
+
+  def bad_backends(%Plug.Conn{}, _options, returned) do
+    returned
+  end
+
   describe "init/1" do
     test "default options" do
       options = PutLocale.init([])
@@ -109,6 +122,22 @@ defmodule Localize.Plug.PutLocaleTest do
     test "accepts a list of gettext backends" do
       options = PutLocale.init(gettext: [MyApp.Gettext])
       assert options[:gettext] == [MyApp.Gettext]
+    end
+
+    test "accepts a function of the request for gettext" do
+      assert PutLocale.init(gettext: {__MODULE__, :site_backends})[:gettext] ==
+               {__MODULE__, :site_backends, []}
+
+      assert PutLocale.init(gettext: {__MODULE__, :site_backends, [[]]})[:gettext] ==
+               {__MODULE__, :site_backends, [[]]}
+    end
+
+    test "refuses a gettext option it cannot use" do
+      for gettext <- ["MyApp.Gettext", {MyApp.Gettext}, fn _conn, _options -> [] end] do
+        assert_raise ArgumentError, ~r/:gettext option/, fn ->
+          PutLocale.init(gettext: gettext)
+        end
+      end
     end
 
     test "defaults gettext to empty list" do
@@ -750,6 +779,81 @@ defmodule Localize.Plug.PutLocaleTest do
 
         assert {query, Gettext.get_locale(MyApp.Gettext)} == {query, expected}
       end
+    end
+
+    test "sets the locale on the backends a function returns for the request" do
+      Gettext.put_locale(MyApp.Gettext, "de")
+
+      options =
+        PutLocale.init(
+          from: [:query],
+          supported: ["en", "fr"],
+          gettext: {__MODULE__, :site_backends, [[]]}
+        )
+
+      conn =
+        :get
+        |> conn("/?locale=fr")
+        |> Map.put(:host, "site.example")
+        |> PutLocale.call(options)
+
+      assert Gettext.get_locale(MyApp.Gettext) == "fr"
+      assert_received {:gettext_options, gettext_options}
+      assert gettext_options[:supported] == ["en", "fr"]
+      assert PutLocale.__settings__(conn)[:gettext] == [MyApp.Gettext]
+
+      Gettext.put_locale(MyApp.Gettext, "de")
+
+      :get
+      |> conn("/?locale=fr")
+      |> Map.put(:host, "other.example")
+      |> PutLocale.call(options)
+
+      assert Gettext.get_locale(MyApp.Gettext) == "de"
+    end
+
+    test "logs and leaves out what a :gettext function returns that is not a backend" do
+      for {returned, expected} <- [
+            {"MyApp.Gettext", "de"},
+            {%{}, "de"},
+            {Enum, "de"},
+            {[MyApp.Gettext, :not_a_module], "fr"}
+          ] do
+        Gettext.put_locale(MyApp.Gettext, "de")
+        options = PutLocale.init(from: [:query], gettext: {__MODULE__, :bad_backends, [returned]})
+
+        log =
+          ExUnit.CaptureLog.capture_log(fn ->
+            :get
+            |> conn("/?locale=fr")
+            |> PutLocale.call(options)
+          end)
+
+        assert log =~ "for the :gettext option", inspect(returned)
+        assert {returned, Gettext.get_locale(MyApp.Gettext)} == {returned, expected}
+      end
+    end
+
+    test "a later locale change by LocalePrefix sets the backends the function returned" do
+      options =
+        PutLocale.init(
+          from: [:session],
+          supported: ["en", "fr"],
+          default: "en",
+          gettext: {__MODULE__, :site_backends, [[]]}
+        )
+
+      conn =
+        :get
+        |> conn("/about")
+        |> Map.put(:host, "site.example")
+        |> init_test_session(%{"localize_locale" => "fr"})
+        |> PutLocale.call(options)
+
+      assert Gettext.get_locale(MyApp.Gettext) == "fr"
+
+      Localize.Plug.LocalePrefix.call(conn, Localize.Plug.LocalePrefix.init([]))
+      assert Gettext.get_locale(MyApp.Gettext) == "en"
     end
 
     test "init/1 takes :known by default and refuses any other :gettext_locale" do

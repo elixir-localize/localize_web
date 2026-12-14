@@ -85,7 +85,7 @@ defmodule Localize.Plug.PutLocale do
 
   * `:generic_tlds` is the list of lower-case country-code domains the `:host` source treats as generic, and takes no locale from, as for `locale_from_host/2`. The default is `#{inspect(@generic_use_cctlds)}`.
 
-  * `:gettext` is a Gettext backend module or a list of Gettext backend modules on which the locale will be set. The default is `[]` (no Gettext backends).
+  * `:gettext` is a Gettext backend module or a list of Gettext backend modules on which the locale will be set. It may instead be a `{Module, function}` or `{Module, function, args}` tuple, whose function is called with the `conn` and the plug's options, followed by `args`, and returns a backend or a list of them for the request, for an application whose backends are known only at runtime, such as a CMS with a backend per site. The options it is given hold `:supported` resolved for the request. A returned value that is not a Gettext backend is logged and left out. The default is `[]` (no Gettext backends).
 
   * `:gettext_locale` says which locales a `:gettext` backend is given. With `:known`, the default, a backend is given the one of its known locales that the locale matches, and a locale that matches none leaves the backend's locale as it was and logs a warning. With `:always`, a locale that matches none is set as its canonical BCP 47 tag, such as `fa` or `pt-BR`, with no warning: Gettext then returns each message untranslated, and `Gettext.get_locale/1` names the language, for an application that reads the Gettext locale as the current language across languages it translates at runtime.
 
@@ -162,6 +162,7 @@ defmodule Localize.Plug.PutLocale do
   def call(conn, options) do
     options = Keyword.put(options, :supported, supported_locales(conn, options))
     options = Keyword.put(options, :from, sources(conn, options))
+    options = Keyword.put(options, :gettext, gettext_backends(conn, options))
     {found, consulted} = locale_from_params(conn, options[:from], options)
     source = source(found, consulted)
     locale = found || default(conn, options)
@@ -877,6 +878,16 @@ defmodule Localize.Plug.PutLocale do
     validate_gettext(options, [backend])
   end
 
+  defp validate_gettext(options, {module, function})
+       when is_atom(module) and is_atom(function) do
+    Keyword.put(options, :gettext, {module, function, []})
+  end
+
+  defp validate_gettext(options, {module, function, args} = gettext)
+       when is_atom(module) and is_atom(function) and is_list(args) do
+    Keyword.put(options, :gettext, gettext)
+  end
+
   defp validate_gettext(options, backends) when is_list(backends) do
     Enum.each(backends, fn backend ->
       case Code.ensure_compiled(backend) do
@@ -889,6 +900,47 @@ defmodule Localize.Plug.PutLocale do
     end)
 
     Keyword.put(options, :gettext, backends)
+  end
+
+  defp validate_gettext(_options, gettext) do
+    raise ArgumentError,
+          "Localize.Plug.PutLocale: the :gettext option is a Gettext backend, a list of them, " <>
+            "or a {Module, function} or {Module, function, args} tuple, got: " <> inspect(gettext)
+  end
+
+  # The Gettext backends for the request: the `:gettext` list, or what its
+  # function returns, called with the `conn` and the options, `:supported`
+  # resolved. A returned value that is not a Gettext backend is logged and
+  # left out, so a request is never failed by it.
+  defp gettext_backends(conn, options) do
+    case options[:gettext] do
+      {module, function, args} -> call_gettext(conn, options, module, function, args)
+      backends -> backends
+    end
+  end
+
+  defp call_gettext(conn, options, module, function, args) do
+    returned = apply(module, function, [conn, options | args])
+    backends = List.wrap(returned)
+    {valid, invalid} = Enum.split_with(backends, &gettext_backend?/1)
+
+    if match?([_ | _], invalid) do
+      Logger.warning(
+        "#{inspect(module)}.#{function} returned #{inspect(returned)} for the :gettext option, " <>
+          "where a Gettext backend or a list of them is expected. " <>
+          "The locale is set on #{inspect(valid)}."
+      )
+    end
+
+    valid
+  end
+
+  defp gettext_backend?(backend) when is_atom(backend) and not is_nil(backend) do
+    Code.ensure_loaded?(backend) and function_exported?(backend, :__gettext__, 1)
+  end
+
+  defp gettext_backend?(_backend) do
+    false
   end
 
   defp validate_gettext_locale(options) do

@@ -176,7 +176,12 @@ plug Localize.Plug.PutLocale, gettext: MyAppWeb.Gettext
 
 # Multiple backends
 plug Localize.Plug.PutLocale, gettext: [MyAppWeb.Gettext, MyOtherApp.Gettext]
+
+# Backends known only at runtime, such as one per site of a CMS
+plug Localize.Plug.PutLocale, gettext: {MyApp.Sites, :gettext_backends}
 ```
+
+A `{Module, function}` or `{Module, function, args}` tuple is called on each request with the `conn` and the plug's options, followed by `args`, and returns a backend or a list of them. A value it returns that is not a Gettext backend is logged and left out. When `Localize.Plug.LocalePrefix` later serves another locale, it sets that locale on the same backends.
 
 When omitted, only the Localize process locale is set and no Gettext locale is configured.
 
@@ -188,7 +193,7 @@ A backend is given the one of its known locales that the request's locale matche
 plug Localize.Plug.PutLocale, gettext: MyAppWeb.Gettext, gettext_locale: :always
 ```
 
-`Localize.Plug.put_locale_from_session/2` and the `Localize.Live.LocalePrefix` hook take the same option.
+`Localize.Plug.put_locale_from_session/2` and the `Localize.Live.LocalePrefix` hook take the same `:gettext_locale` option, and a `:gettext` backend or list of them.
 
 ### The default locale
 
