@@ -30,7 +30,7 @@ Phoenix integration for the [Localize](https://hex.pm/packages/localize) library
 
 ## Supported Elixir and OTP versions
 
-Localize Web requires **Elixir 1.17+** and **Erlang/OTP 26+**.
+Localize Web requires **Elixir 1.17+** and **Erlang/OTP 27+**.
 
 ## Installation
 

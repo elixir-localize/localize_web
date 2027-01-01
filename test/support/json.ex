@@ -2,10 +2,9 @@ defmodule MyApp.JSON do
   @moduledoc false
 
   # The `:json_library` for Phoenix in tests, built on Erlang's `:json`
-  # (native from OTP 27, `json_polyfill` on OTP 26) since the library's
-  # Elixir floor predates Elixir's `JSON`. Phoenix calls only these three
-  # functions. `:json` writes `nil` as "nil" and reads null as `:null`, so
-  # both are mapped explicitly.
+  # since the library's Elixir floor predates Elixir's `JSON`. Phoenix
+  # calls only these three functions. `:json` writes `nil` as "nil" and
+  # reads null as `:null`, so both are mapped explicitly.
 
   def encode!(term) do
     term
